@@ -77,11 +77,13 @@ void PregnancyFlow::open_clock_setup() {
     fill_clock_digits(time);
   else
     clock_fields_.begin(DigitFieldKind::DateTime);
+  focus_ = 0;
   page_ = PregnancyPage::ClockSetup;
   input_error_ = false;
 }
 
 void PregnancyFlow::open_source_setup() {
+  focus_ = 0;
   page_ = PregnancyPage::SourceSetup;
   input_error_ = false;
 }
@@ -94,13 +96,16 @@ void PregnancyFlow::open_date_setup(bool due_date_primary) {
   } else {
     date_fields_.begin(DigitFieldKind::Date);
   }
+  focus_ = 0;
   page_ = PregnancyPage::DateSetup;
   input_error_ = false;
 }
 
-void PregnancyFlow::begin() {
+void PregnancyFlow::begin(bool require_clock) {
+  save_error_ = false;
+  focus_ = 0;
   PregnancyClockTime time;
-  if (!clock_.read(time)) {
+  if (require_clock || !clock_.read(time)) {
     open_clock_setup();
   } else {
     fill_clock_digits(time);
@@ -117,6 +122,8 @@ void PregnancyFlow::apply_clock() {
     input_error_ = true;
     return;
   }
+  input_error_ = false;
+  save_error_ = false;
   today_ = {time.year, time.month, time.day};
   pregnancy_date_to_day_index(today_, last_day_index_);
   if (configured_ &&
@@ -130,19 +137,26 @@ void PregnancyFlow::apply_clock() {
 PregnancyFlowResult PregnancyFlow::apply_profile_date() {
   PregnancyFlowResult result;
   result.render = true;
+  PregnancyClockTime now{};
+  if (!clock_.read(now)) { open_clock_setup(); return result; }
+  today_ = {now.year, now.month, now.day};
   PregnancyDate date = {};
   PregnancyProfile profile = {};
+  PregnancyProgress candidate_progress{};
   // The progress is computed while validating, as the dashboard needs it as
   // soon as the profile is saved.
   if (!parse_profile_date(date) ||
       !(due_date_primary_ ? pregnancy_profile_from_due_date(date, profile)
                           : pregnancy_profile_from_lmp(date, profile)) ||
-      !pregnancy_progress_calculate(today_, profile, progress_)) {
+      !pregnancy_progress_calculate(today_, profile, candidate_progress)) {
     input_error_ = true;
     return result;
   }
   pending_profile_ = profile;
-  result.save_profile = true;
+  input_error_ = false;
+  save_error_ = false;
+  focus_ = 0;
+  page_ = PregnancyPage::ConfirmProfile;
   return result;
 }
 
@@ -152,15 +166,18 @@ PregnancyFlowResult PregnancyFlow::handle_action(PregnancyAction action) {
       page_ == PregnancyPage::ClockSetup ? clock_fields_ : date_fields_;
   char digit = '\0';
   size_t field = 0U;
-  if (pregnancy_action_digit(action, digit)) {
+  const bool editor = page_ == PregnancyPage::ClockSetup || page_ == PregnancyPage::DateSetup;
+  if (editor && pregnancy_action_digit(action, digit)) {
     // An impossible digit (month 13, hour 25...) is refused on the spot.
     input_error_ = !fields.input_digit(digit);
+    focus_ = fields.active_field();
     result.render = true;
     return result;
   }
-  if (pregnancy_action_field(action, field)) {
+  if (editor && pregnancy_action_field(action, field)) {
     input_error_ = false;
     fields.select_field(field);
+    focus_ = field;
     result.render = true;
     return result;
   }
@@ -168,13 +185,15 @@ PregnancyFlowResult PregnancyFlow::handle_action(PregnancyAction action) {
   case PregnancyAction::Delete:
     input_error_ = false;
     fields.erase();
+    focus_ = fields.active_field();
     result.render = true;
     break;
   case PregnancyAction::Continue:
     if (page_ == PregnancyPage::ClockSetup) {
       apply_clock();
+      result.clock_saved = !input_error_;
       result.render = true;
-    } else {
+    } else if (page_ == PregnancyPage::DateSetup) {
       result = apply_profile_date();
     }
     break;
@@ -199,17 +218,44 @@ PregnancyFlowResult PregnancyFlow::handle_action(PregnancyAction action) {
     result.render = true;
     break;
   case PregnancyAction::Back:
-    if (page_ == PregnancyPage::DateSetup)
+    save_error_ = false;
+    if (page_ == PregnancyPage::ConfirmProfile) {
+      page_ = PregnancyPage::DateSetup;
+      focus_ = 0;
+      date_fields_.select_field(0);
+    } else if (page_ == PregnancyPage::DateSetup)
       open_source_setup();
     else if (configured_) {
-      update_progress_from_clock();
-      page_ = PregnancyPage::Dashboard;
+      if (update_progress_from_clock()) page_ = PregnancyPage::Dashboard;
+      else open_clock_setup();
     }
     result.render = true;
     break;
-  case PregnancyAction::OpenLauncher:
-    result.open_launcher = true;
+  case PregnancyAction::OpenSettings:
+    if (showing_week_pages()) {
+      page_ = PregnancyPage::Settings;
+      focus_ = 0;
+      save_error_ = false;
+      result.render = true;
+    }
     break;
+  case PregnancyAction::EditClock:
+    open_clock_setup(); result.render = true; break;
+  case PregnancyAction::EditProfile:
+    open_source_setup(); result.render = true; break;
+  case PregnancyAction::ToggleLanguage:
+    result.toggle_language = true; result.render = true; break;
+  case PregnancyAction::RefreshDisplay:
+    result.full_refresh = true; result.render = true; break;
+  case PregnancyAction::SaveProfile:
+    if (page_ == PregnancyPage::ConfirmProfile) {
+      result.save_profile = true; result.render = true;
+    }
+    break;
+  case PregnancyAction::RetryLoad:
+    result.retry_load = page_ == PregnancyPage::StorageError; break;
+  case PregnancyAction::ResetConfig:
+    result.reset_config = page_ == PregnancyPage::StorageError && can_reset_; break;
   default:
     break;
   }
@@ -226,6 +272,8 @@ void PregnancyFlow::profile_saved() {
   profile_ = pending_profile_;
   configured_ = true;
   input_error_ = false;
+  save_error_ = false;
+  if (!update_progress_from_clock()) open_clock_setup();
 }
 
 bool PregnancyFlow::settle_after_storage(bool setup_requested) {
@@ -245,8 +293,10 @@ bool PregnancyFlow::settle_after_storage(bool setup_requested) {
 
 bool PregnancyFlow::refresh_for_new_day() {
   PregnancyClockTime time;
-  if (!clock_.read(time))
-    return false;
+  if (!clock_.read(time)) {
+    open_clock_setup();
+    return true;
+  }
   const PregnancyDate today = {time.year, time.month, time.day};
   int32_t day_index = 0;
   if (!pregnancy_date_to_day_index(today, day_index) ||
@@ -255,4 +305,72 @@ bool PregnancyFlow::refresh_for_new_day() {
   today_ = today;
   last_day_index_ = day_index;
   return pregnancy_progress_calculate(today, profile_, progress_);
+}
+
+void PregnancyFlow::show_storage_error(bool can_reset) {
+  page_ = PregnancyPage::StorageError;
+  can_reset_ = can_reset;
+  focus_ = 0;
+}
+
+PregnancyAction PregnancyFlow::focus_action() const {
+  if (page_ == PregnancyPage::ClockSetup || page_ == PregnancyPage::DateSetup) {
+    const size_t count = page_ == PregnancyPage::ClockSetup ? 5 : 3;
+    if (focus_ < count) return static_cast<PregnancyAction>(int(PregnancyAction::Field0) + focus_);
+    return focus_ == count ? PregnancyAction::Continue : PregnancyAction::Back;
+  }
+  if (page_ == PregnancyPage::SourceSetup) {
+    constexpr PregnancyAction actions[] = {PregnancyAction::SelectDueDate,
+      PregnancyAction::SelectLmp, PregnancyAction::Back};
+    return actions[focus_ % (configured_ ? 3 : 2)];
+  }
+  if (page_ == PregnancyPage::Settings) {
+    constexpr PregnancyAction actions[] = {PregnancyAction::EditClock, PregnancyAction::EditProfile,
+      PregnancyAction::ToggleLanguage, PregnancyAction::RefreshDisplay, PregnancyAction::Back};
+    return actions[focus_ % 5];
+  }
+  if (page_ == PregnancyPage::ConfirmProfile)
+    return focus_ % 2 ? PregnancyAction::Back : PregnancyAction::SaveProfile;
+  if (page_ == PregnancyPage::StorageError)
+    return can_reset_ && focus_ % 2 ? PregnancyAction::ResetConfig : PregnancyAction::RetryLoad;
+  return PregnancyAction::None;
+}
+
+PregnancyFlowResult PregnancyFlow::handle_key(int key) {
+  if (key < 0 || key > 3) return {};
+  if (showing_week_pages()) {
+    if (key == 3) return page_ == PregnancyPage::Dashboard ? handle_action(PregnancyAction::OpenSettings) : PregnancyFlowResult{};
+    if (key == 0) return handle_action(PregnancyAction::ShowOverview);
+    const int page = page_ == PregnancyPage::Dashboard ? 0 : page_ == PregnancyPage::Baby ? 1 : 2;
+    constexpr PregnancyAction actions[] = {PregnancyAction::ShowOverview, PregnancyAction::ShowBaby, PregnancyAction::ShowMom};
+    return handle_action(actions[(page + (key == 1 ? 2 : 1)) % 3]);
+  }
+  if (key == 3) return {};
+  if (page_ == PregnancyPage::ClockSetup || page_ == PregnancyPage::DateSetup) {
+    DigitFields &fields = page_ == PregnancyPage::ClockSetup ? clock_fields_ : date_fields_;
+    const size_t count = fields.field_count();
+    if (key == 0 && focus_ >= count) return handle_action(focus_action());
+    if (key == 0) {
+      ++focus_;
+      if (focus_ < count) fields.select_field(focus_);
+    } else if (focus_ < count) {
+      fields.select_field(focus_);
+      fields.adjust(key == 1 ? 1 : -1);
+      input_error_ = false;
+    } else {
+      // From NEXT/SAVE, side keys can select every field or CANCEL again.
+      const size_t total = count + 1 + ((configured_ || page_ == PregnancyPage::DateSetup) ? 1 : 0);
+      focus_ = (focus_ + (key == 1 ? total - 1 : 1)) % total;
+      if (focus_ < count) fields.select_field(focus_);
+    }
+  } else {
+    if (key == 0) return handle_action(focus_action());
+    const size_t count = page_ == PregnancyPage::Settings ? 5 :
+                         page_ == PregnancyPage::SourceSetup ? (configured_ ? 3 : 2) :
+                         page_ == PregnancyPage::StorageError ? (can_reset_ ? 2 : 1) : 2;
+    focus_ = (focus_ + (key == 1 ? count - 1 : 1)) % count;
+  }
+  PregnancyFlowResult result;
+  result.render = true;
+  return result;
 }

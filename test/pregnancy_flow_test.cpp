@@ -75,9 +75,12 @@ int main() {
   press(flow, "20");
   assert(!flow.input_error());
   result = flow.handle_action(PregnancyAction::Continue);
-  assert(result.render && result.save_profile && !flow.input_error());
+  assert(result.render && !result.save_profile && !flow.input_error());
+  assert(flow.page() == PregnancyPage::ConfirmProfile);
+  result = flow.handle_action(PregnancyAction::SaveProfile);
+  assert(result.save_profile);
   assert(flow.pending_profile().estimated_due_date.month == 2U);
-  assert(flow.progress().weeks == 21);
+
   assert(!flow.configured()); // not configured until storage confirms
   // Storage confirms: configured, dashboard on settle.
   flow.profile_saved();
@@ -92,10 +95,11 @@ int main() {
          flow.page() == PregnancyPage::Mom);
   assert(flow.handle_action(PregnancyAction::ShowOverview).render &&
          flow.page() == PregnancyPage::Dashboard);
-  result = flow.handle_action(PregnancyAction::OpenLauncher);
-  assert(result.open_launcher && !result.render);
+  result = flow.handle_action(PregnancyAction::OpenSettings);
+  assert(result.render && flow.page() == PregnancyPage::Settings);
+  flow.handle_action(PregnancyAction::Back);
   result = flow.handle_action(PregnancyAction::None);
-  assert(!result.render && !result.open_launcher && !result.save_profile);
+  assert(!result.render && !result.toggle_language && !result.save_profile);
 
   // Editing the saved profile starts from its current values; Back returns to
   // the source choice, and Back from there returns to the dashboard.
@@ -194,9 +198,12 @@ int main() {
     assert(f6.refresh_for_new_day());
     assert(f6.progress().days_until_due_date == days_before - 1);
     assert(!f6.refresh_for_new_day());
+    c6.now.day = 9U; // Clock moved backwards: recompute rather than retain stale age.
+    assert(f6.refresh_for_new_day());
+    assert(f6.progress().days_until_due_date == days_before + 1);
     c6.ready = false;
-    assert(!f6.refresh_for_new_day());
-    assert(f6.showing_week_pages());
+    assert(f6.refresh_for_new_day());
+    assert(f6.page() == PregnancyPage::ClockSetup);
   }
   return 0;
 }

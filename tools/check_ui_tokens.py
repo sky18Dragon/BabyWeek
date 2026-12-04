@@ -12,8 +12,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-FILES = [ROOT / "src/ui/app_pages.cpp", ROOT / "src/ui/prototype_ui.cpp",
-         ROOT / "src/ui/repository_status_page.cpp",
+FILES = [ROOT / "src/ui/prototype_ui.cpp",
          *sorted((ROOT / "src/apps").glob("*/*_pages.cpp"))]
 
 SIZE_TOKENS = {16: "kSecondaryBody", 18: "kBody", 20: "kEmphasis", 22: "kCardTitle",

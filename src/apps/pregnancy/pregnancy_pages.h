@@ -6,7 +6,6 @@
 #include "content_service.h"
 #include "digit_fields.h"
 #include "pregnancy_state.h"
-#include "key_policy.h"
 #include "prototype_ui.h"
 
 class Canvas;
@@ -19,25 +18,10 @@ enum class PregnancyPage : uint8_t {
   Dashboard,
   Baby,
   Mom,
+  Settings,
+  ConfirmProfile,
+  StorageError,
 };
-
-// How the hardware keys act on `page`. Dashboard is the home page; the setup
-// pages are a required flow with no home to go back to.
-// 各页对硬件按键的反应；Dashboard 是首页；设置向导页没有首页可回，忽略所有按键。
-inline KeyPolicy pregnancy_page_key_policy(PregnancyPage page) {
-  switch (page) {
-  case PregnancyPage::Dashboard:
-    return KeyPolicy::Home;
-  case PregnancyPage::Baby:
-  case PregnancyPage::Mom:
-    return KeyPolicy::Free;
-  case PregnancyPage::ClockSetup:
-  case PregnancyPage::SourceSetup:
-  case PregnancyPage::DateSetup:
-    return KeyPolicy::Wizard;
-  }
-  return KeyPolicy::Wizard;
-}
 
 // Page changes that are trialled with the partial waveform instead of the full
 // one (no black flash, ghosting is cleaned up later by an idle full refresh).
@@ -81,25 +65,34 @@ enum class PregnancyAction : uint8_t {
   ShowOverview,
   ShowBaby,
   ShowMom,
-  OpenLauncher,
+  OpenSettings,
   Field0, // setup pages: select the year / month / day / hour / minute
   Field1, // field to edit (see pregnancy_action_field)
   Field2,
   Field3,
   Field4,
+  EditClock,
+  EditProfile,
+  ToggleLanguage,
+  RefreshDisplay,
+  SaveProfile,
+  RetryLoad,
+  ResetConfig,
 };
 
 void pregnancy_page_render_clock_setup(Canvas &canvas,
                                        const DigitFields &fields,
-                                       bool input_error, bool can_cancel);
+                                       bool input_error, bool can_cancel,
+                                       PregnancyAction focus = PregnancyAction::None, bool save_error = false);
 void pregnancy_page_render_due_date_setup(Canvas &canvas,
                                           const DigitFields &fields,
                                           bool input_error, bool can_cancel);
-void pregnancy_page_render_source_setup(Canvas &canvas, bool can_cancel);
+void pregnancy_page_render_source_setup(Canvas &canvas, bool can_cancel,
+                                        PregnancyAction focus = PregnancyAction::SelectDueDate);
 void pregnancy_page_render_profile_date_setup(Canvas &canvas,
                                               const DigitFields &fields,
                                               bool input_error,
-                                              bool due_date_primary);
+                                              bool due_date_primary, PregnancyAction focus = PregnancyAction::None);
 // The dashboard caption under the picture, for `week` (6-40; others clamp): a sentence that names
 // the plate's object and changes every 8 weeks. Chinese is one line; English is two lines separated
 // by '\n' (a fixed break after "of"). Needs kCaptionBufferSize bytes.
@@ -144,3 +137,8 @@ bool pregnancy_action_field(PregnancyAction action, size_t &field);
 
 const char *pregnancy_page_name(PregnancyPage page);
 const char *pregnancy_action_name(PregnancyAction action);
+
+void pregnancy_page_render_settings(Canvas &canvas, PregnancyAction focus, bool save_error);
+void pregnancy_page_render_confirmation(Canvas &canvas, const PregnancyProfile &profile,
+                                        PregnancyAction focus, bool save_error);
+void pregnancy_page_render_storage_error(Canvas &canvas, bool can_reset, PregnancyAction focus);

@@ -8,12 +8,12 @@ void sticky_sleep_schedule_configure(StickyScheduler &scheduler, uint32_t now,
     scheduler = StickyScheduler{};
     constexpr uint64_t kDaySeconds = 86400U;
     uint64_t daily = static_cast<uint64_t>(now) / kDaySeconds * kDaySeconds +
-                     3U * 3600U;
+                     60U;
     if (daily <= now) daily += kDaySeconds;
     if (daily <= std::numeric_limits<uint32_t>::max())
         scheduler.schedule(1U, static_cast<uint32_t>(daily),
                            StickyScheduledEventType::DailyRefresh);
-    if (app_event > now)
+    if (app_event > now && app_event != daily)
         scheduler.schedule(4U, app_event, StickyScheduledEventType::System);
 }
 
@@ -32,8 +32,7 @@ uint64_t sticky_sleep_schedule_wake_us(const StickyScheduler &scheduler,
 
 bool sticky_sleep_schedule_is_daily_window(uint8_t hour, uint8_t minute)
 {
-    return (hour == 2U && minute == 59U) ||
-           (hour == 3U && minute <= 2U);
+    return hour == 0U && minute <= 2U;
 }
 
 uint32_t sticky_sleep_retry_delay_ms(uint8_t consecutive_failures)

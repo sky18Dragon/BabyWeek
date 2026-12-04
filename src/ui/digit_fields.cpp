@@ -58,6 +58,28 @@ void DigitFields::begin(DigitFieldKind kind) {
   armed_ = true;
 }
 
+void DigitFields::adjust(int direction) {
+  const size_t offset = field_offset(active_);
+  const size_t width = field_width(active_);
+  const int minimum = active_ == 0 ? 2000 : active_ <= 2 ? 1 : 0;
+  const int maximum = active_ == 0 ? 2099 : active_ == 1 ? 12 :
+                      active_ == 2 ? 31 : active_ == 3 ? 23 : 59;
+  int value = minimum;
+  if (field_complete(active_)) {
+    value = 0;
+    for (size_t i = 0; i < width; ++i) value = value * 10 + digits_[offset + i] - '0';
+    value += direction < 0 ? -1 : 1;
+    if (value < minimum) value = maximum;
+    if (value > maximum) value = minimum;
+  }
+  for (size_t i = width; i > 0; --i) {
+    digits_[offset + i - 1] = char('0' + value % 10);
+    value /= 10;
+  }
+  cursor_ = 0;
+  armed_ = true;
+}
+
 bool DigitFields::set_digits(const char *digits) {
   begin(kind_);
   if (digits == nullptr || std::strlen(digits) != total()) return false;
@@ -205,14 +227,14 @@ size_t digit_field_cells(const prototype_ui::Rect &box, DigitFieldKind kind,
 }
 
 void digit_fields_draw(Canvas &canvas, const prototype_ui::Rect &box,
-                       const DigitFields &fields, uint8_t pixel_size) {
+                       const DigitFields &fields, uint8_t pixel_size, bool show_selection) {
   prototype_ui::Rect cells[DigitFields::kMaxFields];
   const size_t count =
       digit_field_cells(box, fields.kind(), pixel_size, cells,
                         DigitFields::kMaxFields);
   for (size_t i = 0U; i < count; ++i) {
     const prototype_ui::Rect &cell = cells[i];
-    const bool active = i == fields.active_field();
+    const bool active = show_selection && i == fields.active_field();
     char text[5] = {};
     std::memcpy(text, fields.digits() + fields.field_offset(i),
                 fields.field_width(i));

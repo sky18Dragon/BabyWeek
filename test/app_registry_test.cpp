@@ -16,27 +16,22 @@ class Canvas;
   uint32_t name##_app_power_sleep_timeout_ms() { return 60000U; }
 
 DEFINE_APP_STUBS(pregnancy)
-DEFINE_APP_STUBS(weight)
-DEFINE_APP_STUBS(kick)
-DEFINE_APP_STUBS(settings)
 
-bool settings_app_power_sleep_allowed() { return true; }
-void kick_app_capture_press(int64_t) {}
+bool pregnancy_app_sleep_allowed() { return true; }
 bool pregnancy_app_draw_sleep_status(Canvas &) { return true; }
 
 int main() {
-  assert(sticky_app_registry_count() == 4U);
-  const StickyAppId expected[] = {StickyAppId::Pregnancy, StickyAppId::Weight,
-                                  StickyAppId::Kicks, StickyAppId::Settings};
+  assert(sticky_app_registry_count() == 1U);
+  const StickyAppId expected[] = {StickyAppId::Pregnancy};
   assert(static_cast<int>(StickyAppId::Settings) == 1);
   assert(static_cast<int>(StickyAppId::Pregnancy) == 2);
   assert(static_cast<int>(StickyAppId::Weight) == 7);
   assert(static_cast<int>(StickyAppId::Kicks) == 8);
   // Only the pregnancy dashboard draws its own battery indicator, so only it supplies its own sleep status.
   assert(sticky_app_registry_find(StickyAppId::Pregnancy)->draw_sleep_status != nullptr);
-  assert(sticky_app_registry_find(StickyAppId::Weight)->draw_sleep_status == nullptr);
-  assert(sticky_app_registry_find(StickyAppId::Kicks)->draw_sleep_status == nullptr);
-  assert(sticky_app_registry_find(StickyAppId::Settings)->draw_sleep_status == nullptr);
+  assert(sticky_app_registry_find(StickyAppId::Weight) == nullptr);
+  assert(sticky_app_registry_find(StickyAppId::Kicks) == nullptr);
+  assert(sticky_app_registry_find(StickyAppId::Settings) == nullptr);
   // Ids 3 and 4 belonged to the retired Reminder and Checkup apps.
   assert(sticky_app_registry_find(static_cast<StickyAppId>(3)) == nullptr);
   assert(sticky_app_registry_find(static_cast<StickyAppId>(4)) == nullptr);

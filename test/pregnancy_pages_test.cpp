@@ -115,7 +115,8 @@ void test_target_contract() {
   const PregnancyPage pages[] = {
       PregnancyPage::ClockSetup, PregnancyPage::SourceSetup,
       PregnancyPage::DateSetup,  PregnancyPage::Dashboard,
-      PregnancyPage::Baby,       PregnancyPage::Mom};
+      PregnancyPage::Baby,       PregnancyPage::Mom,
+      PregnancyPage::Settings, PregnancyPage::ConfirmProfile, PregnancyPage::StorageError};
   const int sizes[2][2] = {{800, 480}, {480, 800}};
   for (const auto &size : sizes) {
     for (PregnancyPage page : pages) {
@@ -145,17 +146,7 @@ void test_target_contract() {
   }
 }
 
-void test_key_policy() {
-  assert(pregnancy_page_key_policy(PregnancyPage::Dashboard) == KeyPolicy::Home);
-  assert(pregnancy_page_key_policy(PregnancyPage::Baby) == KeyPolicy::Free);
-  assert(pregnancy_page_key_policy(PregnancyPage::Mom) == KeyPolicy::Free);
-  for (PregnancyPage page : {PregnancyPage::ClockSetup, PregnancyPage::SourceSetup,
-                             PregnancyPage::DateSetup})
-    assert(pregnancy_page_key_policy(page) == KeyPolicy::Wizard);
-}
-
 int main() {
-  test_key_policy();
   test_target_contract();
   std::vector<uint8_t> regular_glyph_buffer(kStride * kHeight, 0xFFU);
   std::vector<uint8_t> medium_glyph_buffer(kStride * kHeight, 0xFFU);
@@ -312,7 +303,7 @@ int main() {
   // Targets: the menu icon, the engraving (Baby page) and the numeral block (Mom
   // page). The caption and the empty margins are not tappable.
   assert(pregnancy_page_action_at(PregnancyPage::Dashboard, true, 750, 45) ==
-         PregnancyAction::OpenLauncher);
+         PregnancyAction::OpenSettings);
   assert(pregnancy_page_action_at(PregnancyPage::Dashboard, true, 580, 250) ==
          PregnancyAction::ShowBaby);
   assert(pregnancy_page_action_at(PregnancyPage::Dashboard, true, 100, 150) ==
@@ -382,7 +373,7 @@ int main() {
   assert(canvas.width() == 480U);
   assert(canvas.height() == 800U);
   assert(pregnancy_page_action_at(PregnancyPage::Dashboard, true, 480, 800, 428,
-                                  52) == PregnancyAction::OpenLauncher);
+                                  52) == PregnancyAction::OpenSettings);
   assert(pregnancy_page_action_at(PregnancyPage::Dashboard, true, 480, 800, 240,
                                   300) == PregnancyAction::ShowBaby);
   assert(pregnancy_page_action_at(PregnancyPage::Dashboard, true, 480, 800, 400,

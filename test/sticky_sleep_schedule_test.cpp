@@ -15,12 +15,12 @@ int main()
     assert(scheduler.count() == 1U);
     assert(scheduler.next(1000U, event));
     assert(event.type == StickyScheduledEventType::DailyRefresh);
-    assert(event.epoch_seconds == 10800U);
-    assert(sticky_sleep_schedule_wake_us(scheduler, 1000U) == 9785000000ULL);
+    assert(event.epoch_seconds == 86460U);
+    assert(sticky_sleep_schedule_wake_us(scheduler, 1000U) == 85445000000ULL);
 
-    sticky_sleep_schedule_configure(scheduler, 10800U, 0U);
-    assert(scheduler.next(10800U, event));
-    assert(event.epoch_seconds == 97200U);
+    sticky_sleep_schedule_configure(scheduler, 86460U, 0U);
+    assert(scheduler.next(86460U, event));
+    assert(event.epoch_seconds == 172860U);
     sticky_sleep_schedule_configure(scheduler, 10801U, 10805U);
     assert(scheduler.count() == 2U);
     assert(scheduler.next(10801U, event));
@@ -36,12 +36,13 @@ int main()
     sticky_sleep_schedule_configure(scheduler, last - 1U, last);
     assert(sticky_sleep_schedule_wake_us(scheduler, last - 1U) == 1000000ULL);
 
-    assert(sticky_sleep_schedule_is_daily_window(2U, 59U));
-    assert(sticky_sleep_schedule_is_daily_window(3U, 0U));
-    assert(sticky_sleep_schedule_is_daily_window(3U, 2U));
-    assert(!sticky_sleep_schedule_is_daily_window(2U, 58U));
-    assert(!sticky_sleep_schedule_is_daily_window(3U, 3U));
-    assert(!sticky_sleep_schedule_is_daily_window(2U, 255U));
+    assert(sticky_sleep_schedule_is_daily_window(0U, 0U));
+    assert(sticky_sleep_schedule_is_daily_window(0U, 1U));
+    assert(!sticky_sleep_schedule_is_daily_window(3U, 0U));
+    assert(!sticky_sleep_schedule_is_daily_window(23U, 59U));
+    sticky_sleep_schedule_configure(scheduler, 86400U, 86460U);
+    assert(scheduler.count() == 1U); // identical daily requests are coalesced
+    assert(sticky_sleep_schedule_wake_us(scheduler, 86400U) == 45000000ULL);
     // Rolled-back idle sleeps back off instead of retrying every poll.
     assert(sticky_sleep_retry_delay_ms(0U) == 60000U);
     assert(sticky_sleep_retry_delay_ms(1U) == 60000U);

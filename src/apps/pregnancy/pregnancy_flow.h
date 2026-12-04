@@ -35,7 +35,11 @@ public:
 // What the app has to do after an action.
 struct PregnancyFlowResult {
   bool render = false;          // redraw the (possibly new) page
-  bool open_launcher = false;   // hand over to the launcher (no redraw)
+  bool toggle_language = false;
+  bool full_refresh = false;
+  bool clock_saved = false;
+  bool retry_load = false;
+  bool reset_config = false;
   bool save_profile = false;    // start saving pending_profile() to storage
 };
 
@@ -45,7 +49,15 @@ public:
 
   // Start-up: read the clock and pick the first page (clock setup without an
   // RTC, otherwise source setup until storage reports the saved profile).
-  void begin();
+  void begin(bool require_clock = false);
+  PregnancyFlowResult handle_key(int key); // 0 = top, 1 = up, 2 = down, 3 = double
+  PregnancyAction focus_action() const;
+  void clear_save_error() { save_error_ = false; }
+  void storage_failed() { save_error_ = true; }
+  void clock_save_failed() { open_clock_setup(); save_error_ = true; }
+  bool save_error() const { return save_error_; }
+  void show_storage_error(bool can_reset);
+  bool can_reset() const { return can_reset_; }
 
   PregnancyFlowResult handle_action(PregnancyAction action);
 
@@ -97,6 +109,9 @@ private:
   bool configured_ = false;
   bool due_date_primary_ = true;
   bool input_error_ = false;
+  bool save_error_ = false;
+  bool can_reset_ = false;
+  size_t focus_ = 0;
   DigitFields clock_fields_{DigitFieldKind::DateTime};
   DigitFields date_fields_{DigitFieldKind::Date};
   int32_t last_day_index_ = -1;

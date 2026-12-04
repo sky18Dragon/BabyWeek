@@ -50,6 +50,8 @@ public:
   // Clears the typed digits of the selected field; with nothing typed it
   // selects the previous field instead.
   void erase();
+  // Adjust the selected whole field with physical +/- keys.
+  void adjust(int direction);
 
   bool field_complete(size_t index) const;
   bool complete() const;
@@ -76,4 +78,4 @@ size_t digit_field_cells(const prototype_ui::Rect &box, DigitFieldKind kind,
 
 // Draws the separators, the underlined fields and the selected field inverted.
 void digit_fields_draw(Canvas &canvas, const prototype_ui::Rect &box,
-                       const DigitFields &fields, uint8_t pixel_size);
+                       const DigitFields &fields, uint8_t pixel_size, bool show_selection = true);

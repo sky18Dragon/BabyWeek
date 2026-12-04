@@ -232,9 +232,9 @@ void draw_menu_icon(Canvas &canvas, const Rect &rect) {
                      GrayLevel::Black);
 }
 
-void render_keypad(Canvas &canvas, bool portrait) {
+void render_keypad(Canvas &canvas, bool portrait, PregnancyAction focus) {
   for (size_t index = 0U; index < 12U; ++index) {
-    const bool primary = index == 11U;
+    const bool primary = index == 11U && (focus == PregnancyAction::None || focus == PregnancyAction::Continue);
     const int scale = index == 9U || index == 11U ? 2 : 4;
     prototype_ui::draw_button(canvas, layout_for(portrait).keys[index],
                 kKeyLabels[index], primary, scale);
@@ -242,51 +242,55 @@ void render_keypad(Canvas &canvas, bool portrait) {
 }
 
 void render_setup(Canvas &canvas, const char *title, const char *caption,
-                  const DigitFields &fields, bool input_error, bool can_cancel) {
+                  const DigitFields &fields, bool input_error, bool can_cancel,
+                  PregnancyAction focus = PregnancyAction::None, bool save_error = false) {
   canvas.clear(GrayLevel::White);
   const bool portrait = portrait_layout(canvas);
+  const bool field_selected = focus == PregnancyAction::None ||
+      (focus >= PregnancyAction::Field0 && focus <= PregnancyAction::Field4);
+  const char *hint = save_error ? "SAVE FAILED - TRY AGAIN" :
+      input_error ? "CHECK THE DATE AND TRY AGAIN" : "SIDE: CHANGE   TOP: NEXT";
   if (portrait) {
     canvas.draw_text(24, 24, title, 4, GrayLevel::Black);
     canvas.draw_text_pixels(ui_tokens::kContentMargin, 66, caption,
                             ui_tokens::reading_size(), GrayLevel::Black);
     prototype_ui::draw_frame(canvas, kPortrait.input, ui_tokens::kBorderStroke);
-    digit_fields_draw(canvas, kPortrait.input, fields, kPortrait.input_size);
+    digit_fields_draw(canvas, kPortrait.input, fields, kPortrait.input_size, field_selected);
     canvas.draw_text(24, 204,
-                     input_error ? "CHECK THE DATE AND TRY AGAIN"
-                                 : "TAP A FIELD TO EDIT ONLY THAT PART",
+                     hint,
                      2, GrayLevel::Black);
     canvas.draw_text_pixels(ui_tokens::kContentMargin, 242, "SAVED ONLY ON THIS DEVICE",
                             ui_tokens::reading_size(), GrayLevel::Black);
     if (can_cancel)
-      prototype_ui::draw_button(canvas, kPortrait.back, "CANCEL", false, 3);
-    render_keypad(canvas, true);
+      prototype_ui::draw_button(canvas, kPortrait.back, "CANCEL", focus == PregnancyAction::Back, 3);
+    render_keypad(canvas, true, focus);
     return;
   }
   canvas.draw_text(30, 28, title, 4, GrayLevel::Black);
   canvas.draw_text(30, 72, caption, 2, GrayLevel::Black);
 
   prototype_ui::draw_frame(canvas, kLandscape.input, ui_tokens::kBorderStroke);
-  digit_fields_draw(canvas, kLandscape.input, fields, kLandscape.input_size);
+  digit_fields_draw(canvas, kLandscape.input, fields, kLandscape.input_size, field_selected);
 
   canvas.draw_text(30, 235,
-                   input_error ? "CHECK THE DATE AND TRY AGAIN"
-                               : "TAP A FIELD TO EDIT ONLY THAT PART",
+                   hint,
                    2, GrayLevel::Black);
   canvas.draw_text(30, 278, "SAVED ONLY ON THIS DEVICE", 2, GrayLevel::Black);
 
   if (can_cancel) {
-    prototype_ui::draw_button(canvas, kLandscape.back, "CANCEL", false, 3);
+    prototype_ui::draw_button(canvas, kLandscape.back, "CANCEL", focus == PregnancyAction::Back, 3);
   }
-  render_keypad(canvas, false);
+  render_keypad(canvas, false, focus);
 }
 
 } // namespace
 
 void pregnancy_page_render_clock_setup(Canvas &canvas,
                                        const DigitFields &fields,
-                                       bool input_error, bool can_cancel) {
+                                       bool input_error, bool can_cancel,
+                                       PregnancyAction focus, bool save_error) {
   render_setup(canvas, "SET DEVICE TIME", "YEAR / MONTH / DAY / HOUR / MINUTE",
-               fields, input_error, can_cancel);
+               fields, input_error, can_cancel, focus, save_error);
 }
 
 void pregnancy_page_render_due_date_setup(Canvas &canvas,
@@ -296,22 +300,22 @@ void pregnancy_page_render_due_date_setup(Canvas &canvas,
                fields, input_error, can_cancel);
 }
 
-void pregnancy_page_render_source_setup(Canvas &canvas, bool can_cancel) {
+void pregnancy_page_render_source_setup(Canvas &canvas, bool can_cancel, PregnancyAction focus) {
   canvas.clear(GrayLevel::White);
   if (portrait_layout(canvas)) {
     canvas.draw_text(24, 26, ui_text("PREGNANCY SETUP"), 4, GrayLevel::Black);
     canvas.draw_text(24, 72, ui_text("CHOOSE THE DATE YOU KNOW"), 2,
                      GrayLevel::Black);
     prototype_ui::draw_button(canvas, kPortrait.due_source, ui_text("ESTIMATED DUE DATE"),
-                true, 3);
+                focus == PregnancyAction::SelectDueDate, 3);
     prototype_ui::draw_button(canvas, kPortrait.lmp_source,
-                ui_text("LAST MENSTRUAL PERIOD"), false, 3);
+                ui_text("LAST MENSTRUAL PERIOD"), focus == PregnancyAction::SelectLmp, 3);
     ui_draw_wrapped_text_pixels(
         canvas, ui_tokens::kContentMargin, 594, 432,
         ui_text("A CLINICIAN-CONFIRMED DUE DATE IS PREFERRED"),
         ui_tokens::reading_size(), GrayLevel::Black, 2, 2, FontWeight::Regular);
     if (can_cancel)
-      prototype_ui::draw_button(canvas, kPortrait.back, "CANCEL", false, 3);
+      prototype_ui::draw_button(canvas, kPortrait.back, "CANCEL", focus == PregnancyAction::Back, 3);
     return;
   }
   canvas.draw_text_pixels(42, 28, ui_text("PREGNANCY SETUP"),
@@ -320,27 +324,27 @@ void pregnancy_page_render_source_setup(Canvas &canvas, bool can_cancel) {
                           GrayLevel::Black);
   canvas.draw_text(42, 86, ui_text("CHOOSE THE DATE YOU KNOW"), 2,
                    GrayLevel::Black);
-  prototype_ui::draw_button(canvas, kLandscape.due_source, ui_text("ESTIMATED DUE DATE"), true, 3);
-  prototype_ui::draw_button(canvas, kLandscape.lmp_source, ui_text("LAST MENSTRUAL PERIOD"), false,
+  prototype_ui::draw_button(canvas, kLandscape.due_source, ui_text("ESTIMATED DUE DATE"), focus == PregnancyAction::SelectDueDate, 3);
+  prototype_ui::draw_button(canvas, kLandscape.lmp_source, ui_text("LAST MENSTRUAL PERIOD"), focus == PregnancyAction::SelectLmp,
               3);
   canvas.draw_text(54, 350,
                    ui_text("A CLINICIAN-CONFIRMED DUE DATE IS PREFERRED"), 2,
                    GrayLevel::Black);
   if (can_cancel)
-    prototype_ui::draw_button(canvas, kLandscape.back, "CANCEL", false, 3);
+    prototype_ui::draw_button(canvas, kLandscape.back, "CANCEL", focus == PregnancyAction::Back, 3);
 }
 
 void pregnancy_page_render_profile_date_setup(Canvas &canvas,
                                               const DigitFields &fields,
                                               bool input_error,
-                                              bool due_date_primary) {
+                                              bool due_date_primary, PregnancyAction focus) {
   render_setup(canvas,
                due_date_primary ? ui_text("SET DUE DATE")
                                 : ui_text("SET LAST MENSTRUAL PERIOD"),
                due_date_primary
                    ? ui_text("USE YOUR CONFIRMED ESTIMATED DUE DATE")
                    : ui_text("USE THE FIRST DAY OF YOUR LAST PERIOD"),
-               fields, input_error, true);
+               fields, input_error, true, focus);
 }
 
 void pregnancy_page_caption_text(uint8_t week, bool chinese, char *out, size_t size) {
@@ -625,13 +629,29 @@ size_t pregnancy_page_targets(PregnancyPage page, bool can_cancel, int width,
       out[count] = {rect, action};
     ++count;
   };
-  if (page == PregnancyPage::SourceSetup) {
+  if (page == PregnancyPage::Settings) {
+    constexpr PregnancyAction actions[] = {PregnancyAction::EditClock, PregnancyAction::EditProfile,
+      PregnancyAction::ToggleLanguage, PregnancyAction::RefreshDisplay, PregnancyAction::Back};
+    const int x = height > width ? ui_tokens::kContentMargin : 100;
+    const int w = width - 2 * x;
+    const int start = height > width ? 160 : 104;
+    const int pitch = height > width ? 88 : 64;
+    for (int i = 0; i < 5; ++i) add({x, start + pitch * i, w, ui_tokens::kButtonHeight}, actions[i]);
+  } else if (page == PregnancyPage::ConfirmProfile || page == PregnancyPage::StorageError) {
+    const int x = ui_tokens::kContentMargin;
+    const int w = (width - 3 * x) / 2;
+    add({x, height - 96, w, ui_tokens::kButtonHeight},
+        page == PregnancyPage::ConfirmProfile ? PregnancyAction::SaveProfile : PregnancyAction::RetryLoad);
+    if (page == PregnancyPage::ConfirmProfile || can_cancel)
+      add({2 * x + w, height - 96, w, ui_tokens::kButtonHeight},
+          page == PregnancyPage::ConfirmProfile ? PregnancyAction::Back : PregnancyAction::ResetConfig);
+  } else if (page == PregnancyPage::SourceSetup) {
     add(layout.due_source, PregnancyAction::SelectDueDate);
     add(layout.lmp_source, PregnancyAction::SelectLmp);
     if (can_cancel)
       add(layout.back, PregnancyAction::Back);
   } else if (page == PregnancyPage::Dashboard) {
-    add(layout.menu, PregnancyAction::OpenLauncher);
+    add(layout.menu, PregnancyAction::OpenSettings);
     add(layout.hero, PregnancyAction::ShowBaby);
     add(layout.numeral, PregnancyAction::ShowMom);
   } else if (page == PregnancyPage::Baby || page == PregnancyPage::Mom) {
@@ -712,6 +732,9 @@ const char *pregnancy_page_name(PregnancyPage page) {
     return "baby";
   case PregnancyPage::Mom:
     return "mom";
+  case PregnancyPage::Settings: return "settings";
+  case PregnancyPage::ConfirmProfile: return "confirm_profile";
+  case PregnancyPage::StorageError: return "storage_error";
   }
   return "unknown";
 }
@@ -756,8 +779,8 @@ const char *pregnancy_action_name(PregnancyAction action) {
     return "show_baby";
   case PregnancyAction::ShowMom:
     return "show_mom";
-  case PregnancyAction::OpenLauncher:
-    return "open_launcher";
+  case PregnancyAction::OpenSettings:
+    return "open_settings";
   case PregnancyAction::Field0:
     return "field_0";
   case PregnancyAction::Field1:
@@ -768,6 +791,57 @@ const char *pregnancy_action_name(PregnancyAction action) {
     return "field_3";
   case PregnancyAction::Field4:
     return "field_4";
+  case PregnancyAction::EditClock: return "edit_clock";
+  case PregnancyAction::EditProfile: return "edit_profile";
+  case PregnancyAction::ToggleLanguage: return "language";
+  case PregnancyAction::RefreshDisplay: return "refresh";
+  case PregnancyAction::SaveProfile: return "save";
+  case PregnancyAction::RetryLoad: return "retry";
+  case PregnancyAction::ResetConfig: return "reset_config";
   }
   return "unknown";
+}
+
+void pregnancy_page_render_settings(Canvas &canvas, PregnancyAction focus, bool save_error) {
+  prototype_ui::begin_page(canvas);
+  prototype_ui::draw_header(canvas, "SETTINGS", save_error ? "SAVE FAILED - TRY AGAIN" : "SIDE: SELECT   TOP: OPEN");
+  const char *labels[] = {"SET DEVICE TIME", "PREGNANCY SETTINGS",
+    ui_language_is_chinese() ? "LANGUAGE: CHINESE" : "LANGUAGE: ENGLISH",
+    "DISPLAY CLEAN REFRESH", "RETURN TO BABY WEEK"};
+  PregnancyTarget targets[5];
+  const size_t count = pregnancy_page_targets(PregnancyPage::Settings, true, canvas.width(), canvas.height(), targets, 5);
+  for (size_t i = 0; i < count; ++i)
+    prototype_ui::draw_button(canvas, targets[i].rect, labels[i], targets[i].action == focus);
+}
+
+void pregnancy_page_render_confirmation(Canvas &canvas, const PregnancyProfile &profile,
+                                        PregnancyAction focus, bool save_error) {
+  prototype_ui::begin_page(canvas);
+  prototype_ui::draw_header(canvas, "CONFIRM PREGNANCY", save_error ? "SAVE FAILED - TRY AGAIN" : "CHECK BEFORE SAVING");
+  const PregnancyDate &date = profile.use_due_date_as_primary ? profile.estimated_due_date : profile.last_menstrual_period;
+  canvas.draw_text_pixels(ui_tokens::kContentMargin, 140,
+      ui_text(profile.use_due_date_as_primary ? "ESTIMATED DUE DATE" : "LAST MENSTRUAL PERIOD"),
+      ui_tokens::kSectionHeading, GrayLevel::Black);
+  char text[20];
+  std::snprintf(text, sizeof(text), "%04u-%02u-%02u", date.year, date.month, date.day);
+  canvas.draw_text_pixels(ui_tokens::kContentMargin, 192, text, ui_tokens::kPageHeading, GrayLevel::Black);
+  canvas.draw_text_pixels(ui_tokens::kContentMargin, 260, ui_text("SAVED ONLY ON THIS DEVICE"), ui_tokens::reading_size(), GrayLevel::Black);
+  PregnancyTarget targets[2];
+  pregnancy_page_targets(PregnancyPage::ConfirmProfile, true, canvas.width(), canvas.height(), targets, 2);
+  prototype_ui::draw_button(canvas, targets[0].rect, "SAVE", focus == PregnancyAction::SaveProfile);
+  prototype_ui::draw_button(canvas, targets[1].rect, "CANCEL", focus == PregnancyAction::Back);
+}
+
+void pregnancy_page_render_storage_error(Canvas &canvas, bool can_reset, PregnancyAction focus) {
+  prototype_ui::begin_page(canvas);
+  prototype_ui::draw_header(canvas, "CONFIGURATION UNAVAILABLE", "SAVED VALUES WERE NOT LOADED");
+  ui_draw_wrapped_text_pixels(canvas, ui_tokens::kContentMargin, 150,
+      canvas.width() - 2 * ui_tokens::kContentMargin,
+      ui_text(can_reset ? "RETRY OR SET UP AGAIN. OLD SD DATA IS UNCHANGED."
+                        : "RESTART AND RETRY. STORAGE WAS NOT ERASED."),
+      ui_tokens::reading_size(), GrayLevel::Black, 4, 8, FontWeight::Regular);
+  PregnancyTarget targets[2];
+  const size_t count = pregnancy_page_targets(PregnancyPage::StorageError, can_reset, canvas.width(), canvas.height(), targets, 2);
+  prototype_ui::draw_button(canvas, targets[0].rect, "RETRY", focus == PregnancyAction::RetryLoad);
+  if (count == 2) prototype_ui::draw_button(canvas, targets[1].rect, "SET UP AGAIN", focus == PregnancyAction::ResetConfig);
 }

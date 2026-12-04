@@ -4,20 +4,12 @@
 #include "board_sensor_bus.h"
 #include "board_shared_spi.h"
 #include "canvas.h"
-#include "domain_repository_stores.h"
 #include "sticky_app.h"
 #include "sticky_battery.h"
 #include "sticky_buzzer.h"
 #include "sticky_display.h"
 #include "sticky_imu.h"
 #include "sticky_rtc.h"
-#include "sd_storage_service.h"
-#include "sticky_manifest_commit_test.h"
-#include "sticky_journal_power_test.h"
-#include "sticky_object_power_test.h"
-#include "sticky_index_power_test.h"
-#include "sticky_checkpoint_commit_test.h"
-#include "sticky_storage_status_test.h"
 #include "sticky_touch.h"
 #include "font_test_screen.h"
 #include "ui_language.h"
@@ -172,36 +164,6 @@ void log_system_details()
 }
 #endif
 
-bool load_device_preferences_from_sd()
-{
-    using sticky_storage::SdRepositoryAdapterStatus;
-    auto &store = pregnancy_repository::device_preferences_repository_store();
-    constexpr unsigned kMaximumPolls = 125U;
-    for (unsigned poll = 0U; poll < kMaximumPolls; ++poll) {
-        SdRepositoryAdapterStatus status = store.pending()
-                                               ? store.poll()
-                                               : store.begin_load();
-        if (status == SdRepositoryAdapterStatus::Ok && store.ready()) {
-            ui_language_set(store.settings().language);
-            return true;
-        }
-        if (status == SdRepositoryAdapterStatus::Pending) {
-            vTaskDelay(pdMS_TO_TICKS(40));
-            continue;
-        }
-        const sticky_storage::SdStorageServiceStatus storage =
-            sticky_storage::sd_storage_service_status();
-        if (storage.card_state == sticky_storage::SdCardState::Mounting ||
-            (storage.running && !storage.recovery_known)) {
-            vTaskDelay(pdMS_TO_TICKS(40));
-            continue;
-        }
-        break;
-    }
-    ui_language_set(UiLanguage::English);
-    return false;
-}
-
 }  // namespace
 
 extern "C" void app_main()
@@ -249,7 +211,7 @@ extern "C" void app_main()
         sticky_rtc_init(board_sensor_i2c_bus());
     if (rtc_result != ESP_OK) {
         STICKY_LOGW(kTag,
-                    "component=sticky_rtc result=%s fallback=app_timer",
+                    "component=sticky_rtc result=%s fallback=clock_setup",
                     esp_err_to_name(rtc_result));
     }
 
@@ -275,8 +237,8 @@ extern "C" void app_main()
     }
 
     // A physical white full refresh removes the image retained by e-paper
-    // before the first desktop-pet frame becomes the new baseline.
-    // 先对白屏执行一次实体全刷，清除电子纸保留的旧画面，再建立桌宠首帧基线。
+    // before the first BabyWeek frame becomes the new baseline.
+    // 先对白屏执行一次实体全刷，清除电子纸保留的旧画面，再建立孕周首帧基线。
     const bool woke_from_deep_sleep =
         esp_sleep_get_wakeup_cause() != ESP_SLEEP_WAKEUP_UNDEFINED;
     if (!woke_from_deep_sleep) {
@@ -307,12 +269,12 @@ extern "C" void app_main()
 
     const esp_err_t touch_result = sticky_touch_init();
     if (touch_result != ESP_OK) {
-        halt_after_error("sticky_touch_init", touch_result);
+        STICKY_LOGW(kTag, "touch=unavailable result=%s input=buttons", esp_err_to_name(touch_result));
     }
 
-    // Buzzer and IMU are optional for journaling: run silent or with a fixed
+    // Buzzer and IMU are optional for BabyWeek: run silent or with a fixed
     // orientation instead of halting the whole device.
-    // 蜂鸣器和IMU不是记录功能的必要条件：失败时静音或固定方向继续运行。
+    // 蜂鸣器和IMU不是孕周显示的必要条件：失败时静音或固定方向继续运行。
     const esp_err_t buzzer_result = sticky_buzzer_init();
     if (buzzer_result != ESP_OK) {
         STICKY_LOGW(kTag,
@@ -328,59 +290,16 @@ extern "C" void app_main()
                     esp_err_to_name(imu_result));
     }
 
-    // NVS holds only legacy records awaiting migration.
-    // Never erase it automatically here: a full or newer-format partition
-    // disables those features while journaling on MicroSD keeps working.
-    // NVS仅保存待迁移旧数据，不能自动擦除；初始化失败时跳过这些功能继续启动。
+    // Never erase user configuration automatically after an NVS error.
+    // The app shows a storage error and keeps recovery explicit.
     const esp_err_t nvs_result = nvs_flash_init();
     if (nvs_result != ESP_OK) {
         STICKY_LOGW(kTag,
-                    "component=nvs_flash result=%s fallback=legacy_migration_disabled",
+                    "component=nvs_flash result=%s fallback=configuration_error",
                     esp_err_to_name(nvs_result));
     }
 
-    // The storage owner handles card detection and mount lifecycle. Missing or
-    // unsupported media must not prevent the current firmware from starting.
-    const esp_err_t sd_storage_result =
-        sticky_storage::sd_storage_service_start();
-    if (sd_storage_result != ESP_OK) {
-        STICKY_LOGW(kTag,
-                    "component=sd_storage result=%s runtime=disabled",
-                    esp_err_to_name(sd_storage_result));
-    }
-
-    if (!load_device_preferences_from_sd()) {
-        STICKY_LOGW(kTag,
-                    "language=load backend=microsd result=unavailable "
-                    "fallback=english");
-    }
-
-#if defined(STICKY_MANIFEST_COMMIT_TEST) && STICKY_MANIFEST_COMMIT_TEST
-    sticky_manifest_commit_test_run(*canvas);
-#endif
-
-#if defined(STICKY_JOURNAL_POWER_TEST) && STICKY_JOURNAL_POWER_TEST
-    sticky_journal_power_test_run(*canvas);
-#endif
-
-#if defined(STICKY_OBJECT_POWER_TEST) && STICKY_OBJECT_POWER_TEST
-    sticky_object_power_test_run(*canvas);
-#endif
-
-#if defined(STICKY_INDEX_POWER_TEST) && STICKY_INDEX_POWER_TEST
-    sticky_index_power_test_run(*canvas);
-#endif
-
-#if defined(STICKY_CHECKPOINT_COMMIT_TEST) && STICKY_CHECKPOINT_COMMIT_TEST
-    sticky_checkpoint_commit_test_run(*canvas);
-#endif
-
-#if defined(STICKY_STORAGE_STATUS_TEST) && STICKY_STORAGE_STATUS_TEST
-    sticky_storage_status_test_run(*canvas);
-#endif
-
-    // Starts Baby Week as the product home and the framework-owned launcher.
-    // 以孕周作为产品主页，并启动框架统一管理的应用选择器。
+    // The single BabyWeek task loads internal configuration and owns its pages.
     const esp_err_t app_result = sticky_app_start(*canvas);
     if (app_result != ESP_OK) {
         halt_after_error("sticky_app_start", app_result);

@@ -17,6 +17,16 @@ UiMissingTranslationObserver s_missing_observer = nullptr;
 #endif
 
 constexpr Translation kTranslations[] = {
+    {"SIDE: CHANGE   TOP: NEXT", "上下键调整 顶键下一项"},
+    {"SIDE: SELECT   TOP: OPEN", "上下键选择 顶键确认"},
+    {"SAVE FAILED - TRY AGAIN", "保存失败 请重试"},
+    {"CONFIRM PREGNANCY", "确认孕期设置"},
+    {"CHECK BEFORE SAVING", "请检查日期后保存"},
+    {"CONFIGURATION UNAVAILABLE", "设置读取失败"},
+    {"SAVED VALUES WERE NOT LOADED", "未能读取已保存的设置"},
+    {"RETRY OR SET UP AGAIN. OLD SD DATA IS UNCHANGED.", "可重试或重新设置。原内存卡数据不变。"},
+    {"RESTART AND RETRY. STORAGE WAS NOT ERASED.", "请重启后重试。存储未被清除。"},
+    {"SET UP AGAIN", "重新设置"},
     {"RELOAD FROM MICROSD", "重新读取内存卡"},
     {"LOADING FROM MICROSD", "正在读取内存卡"},
     {"RECORD LIMIT REACHED", "记录数量已达上限"},
@@ -83,6 +93,7 @@ constexpr Translation kTranslations[] = {
     {"SETTINGS", "设置"},
     {"DEVICE AND FRAMEWORK CONTROLS", "设备与框架控制"},
     {"LANGUAGE: ENGLISH", "语言：英文"},
+    {"LANGUAGE: CHINESE", "语言：简体中文"},
     {"SET DEVICE TIME", "设置设备时间"},
     {"DISPLAY CLEAN REFRESH", "屏幕清洁全刷"},
     {"RETURN TO BABY WEEK", "返回孕周"},
