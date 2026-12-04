@@ -1,5 +1,16 @@
 # Changelog
 
+## 3.0.0 BabyWeek software candidate — 2026-12-04
+
+- Retain original Baby Week dashboard, Baby/Mom pages, illustrations and portrait/landscape layouts.
+- Replace SD repositories with versioned, checksummed NVS dual-slot config and verified save.
+- Add button-only setup, explicit profile confirmation, cancellation, settings and storage recovery.
+- Remove weight, kicks, launcher, cross-app shortcuts and SD diagnostics.
+- Unify daily RTC scheduling at 00:01; preserve hardware buses, drivers and partitions.
+- Validation and limitations: [BabyWeek validation](BABYWEEK-VALIDATION.md). No flash or physical acceptance performed.
+
+The entries below describe upstream history; they are not evidence for this candidate.
+
 ## Unreleased — V1 four-app candidate (2026-10-10)
 
 - 全应用中文排版统一（2026-10-26，在胎动首页试做后扩展）：孕周详情/设置、体重、胎动、设置、

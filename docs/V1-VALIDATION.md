@@ -1,3 +1,5 @@
+> Historical upstream document. Four-app / SD descriptions and old device evidence do not describe or validate BabyWeek 3.0.0. Current scope: [BabyWeek plan](BABYWEEK-REFACTOR-PLAN.md); current UI contract: [CLAUDE.md](CLAUDE.md).
+
 # V1 四应用候选验证与人工交接
 
 日期：2026-10-10。范围：孕周、体重、胎动、设置。固件内版本仍为 `2.0.0`；

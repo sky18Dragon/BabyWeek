@@ -1,3 +1,5 @@
+> Historical upstream document. Four-app / SD descriptions and old device evidence do not describe or validate BabyWeek 3.0.0. Current scope: [BabyWeek plan](../BABYWEEK-REFACTOR-PLAN.md); current UI contract: [CLAUDE.md](../CLAUDE.md).
+
 # Migration report
 
 This report is historical. Its final 2026-09-12 three-app record predates the

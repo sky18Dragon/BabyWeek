@@ -2,8 +2,8 @@
 
 Read `docs/AGENTS.md`, `docs/CLAUDE.md` and
 `docs/BABYWEEK-REFACTOR-PLAN.md` before implementation.
-The current branch records a proposal and setup evidence; firmware behavior is
-still the upstream Pregnancy Journal behavior.
+The current branch implements the approved BabyWeek software candidate.
+Read `docs/BABYWEEK-VALIDATION.md` for completed checks and pending physical acceptance.
 
 ## User scope for the planned refactor
 
@@ -11,8 +11,7 @@ The user requires the existing Baby Week visuals and portrait/landscape support,
 button-operated configuration, internal persistence, and no SD-card dependency.
 These explicit requirements supersede the upstream SD-only product constraint
 for this refactor. Preserve the existing layer ownership and hardware contracts.
-Do not describe planned behavior as implemented. Complete the execution plan
-before beginning firmware changes.
+Do not describe planned behavior as implemented. The execution plan was approved on 2026-12-04; stay within that scope.
 
 Use the original PlatformIO/ESP-IDF 5.4.1 application toolchain. The locally
 downloaded Seeed reference checkout is under `build/reference/codecraft-ai-hardware`;

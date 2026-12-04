@@ -1,3 +1,5 @@
+> Historical upstream document. Four-app / SD descriptions and old device evidence do not describe or validate BabyWeek 3.0.0. Current scope: [BabyWeek plan](BABYWEEK-REFACTOR-PLAN.md); current UI contract: [CLAUDE.md](CLAUDE.md).
+
 # V1 统一人工测试清单
 
 更新：2026-10-10。范围：孕周、体重、胎动、设置。执行完本清单后统一汇总失败项，再集中排查；不再逐项通过聊天询问。提醒、产检提醒、录音、语音转文本及联网功能已于 2026-10-19 从固件移除。
