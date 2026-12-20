@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstdlib>
 #include <cstdio>
 #include <cstring>
 
@@ -248,6 +249,7 @@ void render_setup(Canvas &canvas, const char *title, const char *caption,
   const bool portrait = portrait_layout(canvas);
   const bool field_selected = focus == PregnancyAction::None ||
       (focus >= PregnancyAction::Field0 && focus <= PregnancyAction::Field4);
+  const char *footnote = fields.kind() == DigitFieldKind::DateTime ? "DOUBLE TOP: WI-FI SETUP" : "SAVED ONLY ON THIS DEVICE";
   const char *hint = save_error ? "SAVE FAILED - TRY AGAIN" :
       input_error ? "CHECK THE DATE AND TRY AGAIN" : "SIDE: CHANGE   TOP: NEXT";
   if (portrait) {
@@ -259,7 +261,7 @@ void render_setup(Canvas &canvas, const char *title, const char *caption,
     canvas.draw_text(24, 204,
                      hint,
                      2, GrayLevel::Black);
-    canvas.draw_text_pixels(ui_tokens::kContentMargin, 242, "SAVED ONLY ON THIS DEVICE",
+    canvas.draw_text_pixels(ui_tokens::kContentMargin, 242, footnote,
                             ui_tokens::reading_size(), GrayLevel::Black);
     if (can_cancel)
       prototype_ui::draw_button(canvas, kPortrait.back, "CANCEL", focus == PregnancyAction::Back, 3);
@@ -275,7 +277,7 @@ void render_setup(Canvas &canvas, const char *title, const char *caption,
   canvas.draw_text(30, 235,
                    hint,
                    2, GrayLevel::Black);
-  canvas.draw_text(30, 278, "SAVED ONLY ON THIS DEVICE", 2, GrayLevel::Black);
+  canvas.draw_text(30, 278, footnote, 2, GrayLevel::Black);
 
   if (can_cancel) {
     prototype_ui::draw_button(canvas, kLandscape.back, "CANCEL", focus == PregnancyAction::Back, 3);
@@ -631,12 +633,24 @@ size_t pregnancy_page_targets(PregnancyPage page, bool can_cancel, int width,
   };
   if (page == PregnancyPage::Settings) {
     constexpr PregnancyAction actions[] = {PregnancyAction::EditClock, PregnancyAction::EditProfile,
-      PregnancyAction::ToggleLanguage, PregnancyAction::RefreshDisplay, PregnancyAction::Back};
+      PregnancyAction::ToggleLanguage, PregnancyAction::RefreshDisplay, PregnancyAction::OpenWifi, PregnancyAction::Back};
     const int x = height > width ? ui_tokens::kContentMargin : 100;
     const int w = width - 2 * x;
-    const int start = height > width ? 160 : 104;
-    const int pitch = height > width ? 88 : 64;
-    for (int i = 0; i < 5; ++i) add({x, start + pitch * i, w, ui_tokens::kButtonHeight}, actions[i]);
+    const int start = height > width ? 136 : 94;
+    const int pitch = height > width ? 88 : 61;
+    for (int i = 0; i < 6; ++i) add({x, start + pitch * i, w, ui_tokens::kButtonHeight}, actions[i]);
+  } else if (page == PregnancyPage::Wifi) {
+    constexpr PregnancyAction actions[] = {PregnancyAction::ProvisionWifi, PregnancyAction::SyncNow,
+        PregnancyAction::ForgetWifi, PregnancyAction::Back};
+    const int x = height > width ? ui_tokens::kContentMargin : 100;
+    for (int i = 0; i < 4; ++i)
+      add({x, height > width ? 300 + i * 88 : 185 + i * 68, width - 2*x, ui_tokens::kButtonHeight}, actions[i]);
+  } else if (page == PregnancyPage::WifiPortal || page == PregnancyPage::ForgetWifi) {
+    const int x = ui_tokens::kContentMargin;
+    const int w = page == PregnancyPage::WifiPortal ? width - 2*x : (width - 3*x)/2;
+    add({x, height - 90, w, ui_tokens::kButtonHeight}, PregnancyAction::Back);
+    if (page == PregnancyPage::ForgetWifi)
+      add({2*x + w, height - 90, w, ui_tokens::kButtonHeight}, PregnancyAction::ConfirmForget);
   } else if (page == PregnancyPage::ConfirmProfile || page == PregnancyPage::StorageError) {
     const int x = ui_tokens::kContentMargin;
     const int w = (width - 3 * x) / 2;
@@ -735,6 +749,9 @@ const char *pregnancy_page_name(PregnancyPage page) {
   case PregnancyPage::Settings: return "settings";
   case PregnancyPage::ConfirmProfile: return "confirm_profile";
   case PregnancyPage::StorageError: return "storage_error";
+  case PregnancyPage::Wifi: return "wifi";
+  case PregnancyPage::WifiPortal: return "wifi_portal";
+  case PregnancyPage::ForgetWifi: return "forget_wifi";
   }
   return "unknown";
 }
@@ -798,6 +815,11 @@ const char *pregnancy_action_name(PregnancyAction action) {
   case PregnancyAction::SaveProfile: return "save";
   case PregnancyAction::RetryLoad: return "retry";
   case PregnancyAction::ResetConfig: return "reset_config";
+  case PregnancyAction::OpenWifi: return "open_wifi";
+  case PregnancyAction::ProvisionWifi: return "provision_wifi";
+  case PregnancyAction::SyncNow: return "sync_now";
+  case PregnancyAction::ForgetWifi: return "forget_wifi";
+  case PregnancyAction::ConfirmForget: return "confirm_forget";
   }
   return "unknown";
 }
@@ -807,9 +829,9 @@ void pregnancy_page_render_settings(Canvas &canvas, PregnancyAction focus, bool 
   prototype_ui::draw_header(canvas, "SETTINGS", save_error ? "SAVE FAILED - TRY AGAIN" : "SIDE: SELECT   TOP: OPEN");
   const char *labels[] = {"SET DEVICE TIME", "PREGNANCY SETTINGS",
     ui_language_is_chinese() ? "LANGUAGE: CHINESE" : "LANGUAGE: ENGLISH",
-    "DISPLAY CLEAN REFRESH", "RETURN TO BABY WEEK"};
-  PregnancyTarget targets[5];
-  const size_t count = pregnancy_page_targets(PregnancyPage::Settings, true, canvas.width(), canvas.height(), targets, 5);
+    "DISPLAY CLEAN REFRESH", "WI-FI TIME SYNC", "RETURN TO BABY WEEK"};
+  PregnancyTarget targets[6];
+  const size_t count = pregnancy_page_targets(PregnancyPage::Settings, true, canvas.width(), canvas.height(), targets, 6);
   for (size_t i = 0; i < count; ++i)
     prototype_ui::draw_button(canvas, targets[i].rect, labels[i], targets[i].action == focus);
 }
@@ -844,4 +866,67 @@ void pregnancy_page_render_storage_error(Canvas &canvas, bool can_reset, Pregnan
   const size_t count = pregnancy_page_targets(PregnancyPage::StorageError, can_reset, canvas.width(), canvas.height(), targets, 2);
   prototype_ui::draw_button(canvas, targets[0].rect, "RETRY", focus == PregnancyAction::RetryLoad);
   if (count == 2) prototype_ui::draw_button(canvas, targets[1].rect, "SET UP AGAIN", focus == PregnancyAction::ResetConfig);
+}
+
+void pregnancy_page_render_wifi(Canvas &canvas, PregnancyPage page,
+                                PregnancyAction focus, const TimeSyncView &view) {
+  prototype_ui::begin_page(canvas);
+  const int x = ui_tokens::kContentMargin;
+  const bool portrait = canvas.height() > canvas.width();
+  PregnancyTarget targets[4];
+  const size_t count = pregnancy_page_targets(page, true, canvas.width(), canvas.height(), targets, 4);
+  auto line = [&](int y, const char *label, uint8_t size) {
+    canvas.draw_text_pixels(x, y, label, size, GrayLevel::Black);
+  };
+  if (page == PregnancyPage::WifiPortal) {
+    prototype_ui::draw_header(canvas, "WI-FI SETUP", "HOTSPOT CLOSES IN 5 MIN");
+    const int y = portrait ? 155 : 101;
+    const int step = portrait ? 130 : 90;
+    line(y, "1. JOIN ON YOUR PHONE", ui_tokens::kBody);
+    line(y + 30, view.hotspot, ui_tokens::kSectionHeading);
+    line(y + step, "2. HOTSPOT PASSWORD", ui_tokens::kBody);
+    line(y + step + 30, view.access_key, ui_tokens::kSectionHeading);
+    line(y + 2*step, "3. OPEN IN BROWSER", ui_tokens::kBody);
+    line(y + 2*step + 30, "http://192.168.4.1", ui_tokens::kSectionHeading);
+    prototype_ui::draw_button(canvas, targets[0].rect, "CANCEL", true);
+    return;
+  }
+  if (page == PregnancyPage::ForgetWifi) {
+    prototype_ui::draw_header(canvas, "FORGET WI-FI?", "DAILY TIME SYNC WILL STOP");
+    line(160, "DEVICE CLOCK WILL KEEP RUNNING", ui_tokens::kBody);
+    prototype_ui::draw_button(canvas, targets[0].rect, "CANCEL", focus == PregnancyAction::Back);
+    prototype_ui::draw_button(canvas, targets[1].rect, "FORGET WI-FI", focus == PregnancyAction::ConfirmForget);
+    return;
+  }
+  const char *status = "SET UP WI-FI TO START";
+  switch (view.status) {
+  case SyncStatus::Ready: status = "DAILY SYNC ENABLED"; break;
+  case SyncStatus::Connecting: status = "CONNECTING TO WI-FI"; break;
+  case SyncStatus::Synchronizing: status = "GETTING NETWORK TIME"; break;
+  case SyncStatus::Synced: status = "TIME UPDATED"; break;
+  case SyncStatus::Offline: status = "WI-FI FAILED - CHECK PASSWORD"; break;
+  case SyncStatus::TimeUnavailable: status = "TIME SERVER UNAVAILABLE"; break;
+  case SyncStatus::ClockError: status = "CLOCK WRITE FAILED"; break;
+  case SyncStatus::StorageError: status = "SAVE FAILED - TRY AGAIN"; break;
+  case SyncStatus::Expired: status = "HOTSPOT TIMED OUT"; break;
+  case SyncStatus::StartError: status = "WI-FI COULD NOT START"; break;
+  default: break;
+  }
+  prototype_ui::draw_header(canvas, "WI-FI TIME SYNC", status);
+  const int zone = std::abs(view.offset_minutes);
+  char text[40];
+  std::snprintf(text, sizeof text, "00:01   UTC%c%02d:%02d", view.offset_minutes < 0 ? '-' : '+', zone/60, zone%60);
+  const int y = portrait ? 135 : 95;
+  line(y, "DAILY", ui_tokens::kBody);
+  canvas.draw_text_pixels(155, y, text, ui_tokens::kBody, GrayLevel::Black);
+  line(y + 36, "LAST SYNC", ui_tokens::kBody);
+  PregnancyDate date{};
+  if (view.last_success && pregnancy_date_from_day_index(view.last_success / 86400, date))
+    std::snprintf(text, sizeof text, "%04u-%02u-%02u  %02u:%02u", date.year, date.month, date.day,
+                  unsigned(view.last_success / 3600 % 24), unsigned(view.last_success / 60 % 60));
+  else std::snprintf(text, sizeof text, "--");
+  canvas.draw_text_pixels(155, y + 36, text, ui_tokens::kBody, GrayLevel::Black);
+  const char *labels[] = {"SET UP WI-FI", "SYNC NOW", "FORGET WI-FI", "BACK"};
+  for (size_t i = 0; i < count; ++i)
+    prototype_ui::draw_button(canvas, targets[i].rect, labels[i], targets[i].action == focus);
 }

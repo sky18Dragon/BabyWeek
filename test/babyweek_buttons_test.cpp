@@ -54,7 +54,20 @@ int main() {
   flow.handle_key(2); flow.handle_key(2);
   assert(flow.handle_key(0).toggle_language);
   flow.handle_key(2); assert(flow.handle_key(0).full_refresh);
+  flow.handle_key(2); flow.handle_key(0);
+  assert(flow.page() == PregnancyPage::Wifi);
+  assert(flow.handle_key(0).wifi_action == PregnancyAction::ProvisionWifi);
+  assert(flow.page() == PregnancyPage::WifiPortal);
+  assert(flow.handle_key(0).wifi_action == PregnancyAction::Back);
+  flow.handle_key(2);
+  assert(flow.handle_key(0).wifi_action == PregnancyAction::SyncNow);
+  flow.handle_key(2); flow.handle_key(0);
+  assert(flow.page() == PregnancyPage::ForgetWifi);
+  assert(flow.handle_key(0).wifi_action == PregnancyAction::None); // defaults to cancel
+  flow.handle_key(1); flow.handle_key(0);
+  assert(flow.page() == PregnancyPage::Settings);
   flow.handle_key(2); flow.handle_key(0); // back
+  assert(flow.page() == PregnancyPage::Dashboard);
   clock.ready = false;
   assert(flow.refresh_for_new_day() && flow.page() == PregnancyPage::ClockSetup);
   // Touch entry auto-advances the same focus used by physical keys.
@@ -64,6 +77,13 @@ int main() {
   assert(flow.focus_action() == PregnancyAction::Field2);
   flow.handle_key(0);
   assert(flow.focus_action() == PregnancyAction::Field3);
+  flow.handle_key(3);
+  assert(flow.page() == PregnancyPage::Wifi);
+  flow.handle_action(PregnancyAction::Back);
+  assert(flow.page() == PregnancyPage::ClockSetup && flow.focus_action() == PregnancyAction::Field3);
+  clock.ready = true;
+  flow.network_clock_updated();
+  assert(flow.page() == PregnancyPage::Dashboard);
   flow.show_storage_error(false);
   flow.handle_key(2); assert(flow.focus_action() == PregnancyAction::RetryLoad);
   assert(flow.handle_key(0).retry_load);

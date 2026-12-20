@@ -7,6 +7,7 @@
 #include "digit_fields.h"
 #include "pregnancy_state.h"
 #include "prototype_ui.h"
+#include "time_sync_view.h"
 
 class Canvas;
 
@@ -21,6 +22,9 @@ enum class PregnancyPage : uint8_t {
   Settings,
   ConfirmProfile,
   StorageError,
+  Wifi,
+  WifiPortal,
+  ForgetWifi,
 };
 
 // Page changes that are trialled with the partial waveform instead of the full
@@ -78,6 +82,11 @@ enum class PregnancyAction : uint8_t {
   SaveProfile,
   RetryLoad,
   ResetConfig,
+  OpenWifi,
+  ProvisionWifi,
+  SyncNow,
+  ForgetWifi,
+  ConfirmForget,
 };
 
 void pregnancy_page_render_clock_setup(Canvas &canvas,
@@ -142,3 +151,6 @@ void pregnancy_page_render_settings(Canvas &canvas, PregnancyAction focus, bool 
 void pregnancy_page_render_confirmation(Canvas &canvas, const PregnancyProfile &profile,
                                         PregnancyAction focus, bool save_error);
 void pregnancy_page_render_storage_error(Canvas &canvas, bool can_reset, PregnancyAction focus);
+
+void pregnancy_page_render_wifi(Canvas &canvas, PregnancyPage page,
+                                PregnancyAction focus, const TimeSyncView &view);

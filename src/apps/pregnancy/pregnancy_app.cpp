@@ -16,6 +16,7 @@
 #include "sticky_display.h"
 #include "sticky_rtc.h"
 #include "sticky_touch.h"
+#include "wifi_time.h"
 
 namespace {
 constexpr char kTag[] = "BabyWeek";
@@ -36,6 +37,9 @@ int64_t s_next_rtc = 0;
 int64_t s_frame_done = 0;
 int64_t s_cleanup_at = 0;
 bool s_cleanup = false;
+std::atomic<bool> s_radio_busy{false};
+uint32_t s_local_now = 0;
+bool s_clock_recovery = false;
 
 class RtcClock final : public PregnancyClockPort {
 public:
@@ -109,6 +113,11 @@ void render(bool partial) {
   case PregnancyPage::Baby:
   case PregnancyPage::Mom:
     pregnancy_page_render_detail(*s_canvas, page, s_flow.progress(), pregnancy_content_for_week(s_flow.progress().weeks)); break;
+  case PregnancyPage::Wifi:
+  case PregnancyPage::WifiPortal:
+  case PregnancyPage::ForgetWifi:
+    pregnancy_page_render_wifi(*s_canvas, page, s_flow.focus_action(), wifi_time::view());
+    break;
   case PregnancyPage::Settings:
     pregnancy_page_render_settings(*s_canvas, s_flow.focus_action(), s_flow.save_error()); break;
   case PregnancyPage::ConfirmProfile:
@@ -123,7 +132,7 @@ void render(bool partial) {
   s_cleanup_at = s_frame_done + kCleanupUs;
   if (err == ESP_OK) {
     if (s_flow.save_error()) return;
-    s_sleep_timeout.store(s_flow.showing_week_pages() ? 60000U : page == PregnancyPage::Settings ? 180000U : 0U);
+    s_sleep_timeout.store(s_flow.showing_week_pages() ? 60000U : (page == PregnancyPage::Settings || (page == PregnancyPage::Wifi && s_flow.configured())) ? 180000U : 0U);
   } else {
     s_refresh.reset();
     s_cleanup = false;
@@ -131,7 +140,42 @@ void render(bool partial) {
   }
 }
 
+bool read_local_time() {
+  StickyRtcDateTime clock{};
+  if (sticky_rtc_read(clock) == ESP_OK && sticky_rtc_epoch_seconds(clock, s_local_now))
+    return true;
+  s_local_now = 0;
+  return false;
+}
+
 void apply(PregnancyFlowResult result) {
+  // A manual clock edit always wins over a pending network sample.
+  if (s_flow.page() == PregnancyPage::ClockSetup && wifi_time::busy()) {
+    wifi_time::cancel();
+    s_clock_recovery = false;
+  }
+  switch (result.wifi_action) {
+  case PregnancyAction::ProvisionWifi:
+    if (!wifi_time::busy()) {
+      read_local_time();
+      wifi_time::provision();
+    }
+    if (wifi_time::view().status != SyncStatus::Portal) s_flow.wifi_menu();
+    break;
+  case PregnancyAction::SyncNow:
+    read_local_time();
+    wifi_time::sync(s_local_now);
+    break;
+  case PregnancyAction::ConfirmForget:
+    wifi_time::cancel();
+    wifi_time::forget();
+    break;
+  case PregnancyAction::Back:
+    wifi_time::cancel();
+    break;
+  default: break;
+  }
+  s_radio_busy.store(wifi_time::busy());
   if (result.retry_load) { load_config(); render(false); return; }
   if (result.reset_config) {
     s_config = {};
@@ -166,8 +210,74 @@ void apply(PregnancyFlowResult result) {
   if (result.render) render(!result.full_refresh);
 }
 
+void poll_network(int64_t now) {
+  if (now >= s_next_rtc) {
+    s_next_rtc = now + kRtcPollUs;
+    const bool was_week = s_flow.showing_week_pages();
+    if (was_week && s_flow.refresh_for_new_day()) {
+      s_clock_recovery = s_flow.page() == PregnancyPage::ClockSetup;
+      render(false);
+    }
+    if (wifi_time::busy()) {
+      // First provisioning has no saved network yet. Keep its attempt day
+      // current even if DHCP succeeds but the SNTP request times out.
+      read_local_time();
+    } else if (wifi_time::configured() && (s_flow.showing_week_pages() ||
+        s_flow.page() == PregnancyPage::Settings || s_flow.page() == PregnancyPage::Wifi ||
+        s_clock_recovery)) {
+      const bool valid = read_local_time();
+      wifi_time::automatic(s_local_now, !valid);
+      s_radio_busy.store(wifi_time::busy());
+      if (wifi_time::busy() && s_flow.page() == PregnancyPage::Wifi) render(true);
+      s_clock_recovery = false;
+    }
+  }
+  if (!wifi_time::busy()) return;
+  uint32_t sample = 0;
+  const auto change = wifi_time::poll(s_local_now, sample);
+  if (change == wifi_time::Change::None) return;
+  bool redraw = s_flow.wifi_page();
+  bool full = false;
+  if (s_flow.page() == PregnancyPage::WifiPortal) s_flow.wifi_menu();
+  if (change == wifi_time::Change::Sample) {
+    PregnancyDate date{};
+    StickyRtcDateTime check{};
+    uint32_t readback = 0;
+    const bool written = pregnancy_date_from_day_index(sample / 86400, date) &&
+        sticky_rtc_write({date.year, date.month, date.day, uint8_t(sample / 3600 % 24),
+                          uint8_t(sample / 60 % 60), uint8_t(sample % 60)}) == ESP_OK &&
+        sticky_rtc_read(check) == ESP_OK && sticky_rtc_epoch_seconds(check, readback) &&
+        readback >= sample && readback - sample <= 2;
+    wifi_time::complete(written, sample);
+    if (written) {
+      s_local_now = readback;
+      if (!s_config.clock_confirmed) {
+        auto candidate = s_config;
+        candidate.clock_confirmed = true;
+        if (!save_config(candidate)) s_flow.clock_save_failed();
+      }
+      if (s_config.clock_confirmed) {
+        if (s_flow.showing_week_pages()) {
+          redraw = s_flow.refresh_for_new_day();
+          full = redraw;
+        } else {
+          const auto page = s_flow.page();
+          s_flow.network_clock_updated();
+          redraw = redraw || s_flow.page() != page;
+        }
+      } else redraw = true;
+    }
+  }
+  if (!wifi_time::busy())
+    STICKY_LOGI(kTag, "time_sync=finished status=%u", unsigned(wifi_time::view().status));
+  if (redraw) render(!full);
+  s_radio_busy.store(wifi_time::busy());
+}
+
 void app_task(void *) {
   load_config();
+  wifi_time::load();
+  s_clock_recovery = s_flow.page() == PregnancyPage::ClockSetup && s_config.clock_confirmed;
   render(false);
   while (true) {
     if (sticky_app_lifecycle_checkpoint(s_lifecycle)) {
@@ -204,10 +314,7 @@ void app_task(void *) {
       }
     }
     const int64_t now = esp_timer_get_time();
-    if (now >= s_next_rtc) {
-      s_next_rtc = now + kRtcPollUs;
-      if (s_flow.showing_week_pages() && s_flow.refresh_for_new_day()) render(false);
-    }
+    poll_network(now);
     if (s_cleanup && now >= s_cleanup_at) render(false);
     vTaskDelay(kPollInterval);
   }
@@ -220,7 +327,7 @@ esp_err_t pregnancy_app_start(Canvas &canvas) {
   s_canvas = &canvas;
   s_keys = xQueueCreate(8, sizeof(KeyEvent));
   if (s_keys == nullptr) return ESP_ERR_NO_MEM;
-  if (xTaskCreate(app_task, "babyweek", 5120, nullptr, 3, &s_task) == pdPASS) return ESP_OK;
+  if (xTaskCreate(app_task, "babyweek", 9216, nullptr, 3, &s_task) == pdPASS) return ESP_OK;
   vQueueDelete(s_keys); s_keys = nullptr;
   return ESP_ERR_NO_MEM;
 }
@@ -231,7 +338,7 @@ void pregnancy_app_post_key(int key, int64_t at_us) {
 esp_err_t pregnancy_app_pause() { return sticky_app_lifecycle_pause(s_lifecycle, s_task); }
 esp_err_t pregnancy_app_resume() { sticky_app_lifecycle_resume(s_lifecycle); return ESP_OK; }
 uint32_t pregnancy_app_power_sleep_timeout_ms() { return s_sleep_timeout.load(); }
-bool pregnancy_app_sleep_allowed() { return s_sleep_timeout.load() != 0; }
+bool pregnancy_app_sleep_allowed() { return !s_radio_busy.load() && s_sleep_timeout.load() != 0; }
 esp_err_t pregnancy_app_prepare_power_sleep(uint32_t &current, uint32_t &next) {
   current = 0; next = 0;
   const esp_err_t err = pregnancy_app_pause();

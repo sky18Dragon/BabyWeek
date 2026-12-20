@@ -35,6 +35,7 @@ public:
 // What the app has to do after an action.
 struct PregnancyFlowResult {
   bool render = false;          // redraw the (possibly new) page
+  PregnancyAction wifi_action = PregnancyAction::None;
   bool toggle_language = false;
   bool full_refresh = false;
   bool clock_saved = false;
@@ -50,6 +51,12 @@ public:
   // Start-up: read the clock and pick the first page (clock setup without an
   // RTC, otherwise source setup until storage reports the saved profile).
   void begin(bool require_clock = false);
+  void wifi_menu() { page_ = PregnancyPage::Wifi; focus_ = 0; }
+  void network_clock_updated();
+  bool wifi_page() const {
+    return page_ == PregnancyPage::Wifi || page_ == PregnancyPage::WifiPortal ||
+           page_ == PregnancyPage::ForgetWifi;
+  }
   PregnancyFlowResult handle_key(int key); // 0 = top, 1 = up, 2 = down, 3 = double
   PregnancyAction focus_action() const;
   void clear_save_error() { save_error_ = false; }
@@ -106,6 +113,7 @@ private:
   PregnancyProfile profile_ = {};
   PregnancyProfile pending_profile_ = {};
   PregnancyProgress progress_ = {};
+  bool wifi_from_clock_ = false;
   bool configured_ = false;
   bool due_date_primary_ = true;
   bool input_error_ = false;

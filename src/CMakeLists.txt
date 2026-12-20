@@ -26,6 +26,8 @@ idf_component_register(
         "sensors/sticky_imu.cpp"
         "sensors/sticky_shake_detector.cpp"
         "system/scheduler.cpp"
+        "system/time_sync_policy.cpp"
+        "system/wifi_time.cpp"
         "apps/pregnancy/pregnancy_app.cpp"
         "apps/pregnancy/pregnancy_flow.cpp"
         "apps/pregnancy/pregnancy_pages.cpp"
@@ -67,6 +69,11 @@ idf_component_register(
         esp_hw_support
         button
         gt911
+        esp_wifi
+        esp_event
+        esp_netif
+        esp_http_server
+        bootloader_support
         nvs_flash
         seeed_epaper
         spi_flash

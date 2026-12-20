@@ -217,8 +217,43 @@ PregnancyFlowResult PregnancyFlow::handle_action(PregnancyAction action) {
     page_ = PregnancyPage::Mom;
     result.render = true;
     break;
+  case PregnancyAction::OpenWifi:
+    wifi_from_clock_ = page_ == PregnancyPage::ClockSetup;
+    wifi_menu();
+    result.render = true;
+    break;
+  case PregnancyAction::ProvisionWifi:
+  case PregnancyAction::SyncNow:
+  case PregnancyAction::ConfirmForget:
+    result.wifi_action = action;
+    if (action == PregnancyAction::ProvisionWifi) page_ = PregnancyPage::WifiPortal;
+    if (action == PregnancyAction::ConfirmForget) wifi_menu();
+    result.render = true;
+    break;
+  case PregnancyAction::ForgetWifi:
+    page_ = PregnancyPage::ForgetWifi;
+    focus_ = 0; // Cancel is the default.
+    result.render = true;
+    break;
   case PregnancyAction::Back:
     save_error_ = false;
+    if (page_ == PregnancyPage::WifiPortal || page_ == PregnancyPage::ForgetWifi) {
+      if (page_ == PregnancyPage::WifiPortal) result.wifi_action = PregnancyAction::Back;
+      wifi_menu();
+      result.render = true;
+      break;
+    }
+    if (page_ == PregnancyPage::Wifi) {
+      if (wifi_from_clock_) {
+        page_ = PregnancyPage::ClockSetup;
+        focus_ = clock_fields_.active_field();
+      } else {
+        page_ = PregnancyPage::Settings;
+        focus_ = 4;
+      }
+      result.render = true;
+      break;
+    }
     if (page_ == PregnancyPage::ConfirmProfile) {
       page_ = PregnancyPage::DateSetup;
       focus_ = 0;
@@ -326,9 +361,17 @@ PregnancyAction PregnancyFlow::focus_action() const {
   }
   if (page_ == PregnancyPage::Settings) {
     constexpr PregnancyAction actions[] = {PregnancyAction::EditClock, PregnancyAction::EditProfile,
-      PregnancyAction::ToggleLanguage, PregnancyAction::RefreshDisplay, PregnancyAction::Back};
-    return actions[focus_ % 5];
+      PregnancyAction::ToggleLanguage, PregnancyAction::RefreshDisplay, PregnancyAction::OpenWifi, PregnancyAction::Back};
+    return actions[focus_ % 6];
   }
+  if (page_ == PregnancyPage::Wifi) {
+    constexpr PregnancyAction actions[] = {PregnancyAction::ProvisionWifi, PregnancyAction::SyncNow,
+      PregnancyAction::ForgetWifi, PregnancyAction::Back};
+    return actions[focus_ % 4];
+  }
+  if (page_ == PregnancyPage::WifiPortal) return PregnancyAction::Back;
+  if (page_ == PregnancyPage::ForgetWifi)
+    return focus_ % 2 ? PregnancyAction::ConfirmForget : PregnancyAction::Back;
   if (page_ == PregnancyPage::ConfirmProfile)
     return focus_ % 2 ? PregnancyAction::Back : PregnancyAction::SaveProfile;
   if (page_ == PregnancyPage::StorageError)
@@ -345,7 +388,7 @@ PregnancyFlowResult PregnancyFlow::handle_key(int key) {
     constexpr PregnancyAction actions[] = {PregnancyAction::ShowOverview, PregnancyAction::ShowBaby, PregnancyAction::ShowMom};
     return handle_action(actions[(page + (key == 1 ? 2 : 1)) % 3]);
   }
-  if (key == 3) return {};
+  if (key == 3) return page_ == PregnancyPage::ClockSetup ? handle_action(PregnancyAction::OpenWifi) : PregnancyFlowResult{};
   if (page_ == PregnancyPage::ClockSetup || page_ == PregnancyPage::DateSetup) {
     DigitFields &fields = page_ == PregnancyPage::ClockSetup ? clock_fields_ : date_fields_;
     const size_t count = fields.field_count();
@@ -365,7 +408,9 @@ PregnancyFlowResult PregnancyFlow::handle_key(int key) {
     }
   } else {
     if (key == 0) return handle_action(focus_action());
-    const size_t count = page_ == PregnancyPage::Settings ? 5 :
+    const size_t count = page_ == PregnancyPage::Settings ? 6 :
+                         page_ == PregnancyPage::Wifi ? 4 :
+                         page_ == PregnancyPage::WifiPortal ? 1 :
                          page_ == PregnancyPage::SourceSetup ? (configured_ ? 3 : 2) :
                          page_ == PregnancyPage::StorageError ? (can_reset_ ? 2 : 1) : 2;
     focus_ = (focus_ + (key == 1 ? count - 1 : 1)) % count;
@@ -373,4 +418,14 @@ PregnancyFlowResult PregnancyFlow::handle_key(int key) {
   PregnancyFlowResult result;
   result.render = true;
   return result;
+}
+
+void PregnancyFlow::network_clock_updated() {
+  if (page_ == PregnancyPage::ClockSetup || (wifi_page() && wifi_from_clock_)) {
+    // Explicit online setup or automatic recovery of an invalid RTC.
+    open_clock_setup();
+    if (!clock_fields_.complete()) return;
+    if (configured_ && update_progress_from_clock()) page_ = PregnancyPage::Dashboard;
+    else if (!configured_) open_source_setup();
+  }
 }

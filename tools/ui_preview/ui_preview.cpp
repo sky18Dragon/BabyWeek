@@ -70,13 +70,25 @@ void register_pregnancy() {
       "None", "Digit0", "Digit1", "Digit2", "Digit3", "Digit4", "Digit5",
       "Digit6", "Digit7", "Digit8", "Digit9", "Delete", "Continue", "Back",
       "SelectDueDate", "SelectLmp", "ShowOverview", "ShowBaby",
-      "ShowMom", "OpenSettings", "Field0", "Field1", "Field2", "Field3", "Field4", "EditClock", "EditProfile", "ToggleLanguage", "RefreshDisplay", "SaveProfile", "RetryLoad", "ResetConfig"};
+      "ShowMom", "OpenSettings", "Field0", "Field1", "Field2", "Field3", "Field4", "EditClock", "EditProfile", "ToggleLanguage", "RefreshDisplay", "SaveProfile", "RetryLoad", "ResetConfig", "OpenWifi", "ProvisionWifi", "SyncNow", "ForgetWifi", "ConfirmForget"};
   auto hit = [](PregnancyPage page, bool cancel) {
     return [page, cancel](int w, int h, int x, int y) {
       const int a = static_cast<int>(pregnancy_page_action_at(page, cancel, w, h, x, y));
       return a == 0 ? -1 : a;
     };
   };
+  for (int status = 0; status <= int(SyncStatus::StartError); ++status) {
+    const auto page = status == int(SyncStatus::Portal) ? PregnancyPage::WifiPortal : PregnancyPage::Wifi;
+    add("pregnancy_wifi_" + std::to_string(status), [page, status](Canvas &c) {
+      TimeSyncView view{static_cast<SyncStatus>(status), "BABYWEEK-ABCD", "ZX78ABCDE234",
+                        1796304000, 480};
+      pregnancy_page_render_wifi(c, page, page == PregnancyPage::WifiPortal ?
+                                 PregnancyAction::Back : PregnancyAction::ProvisionWifi, view);
+    }, hit(page, true), names);
+  }
+  add("pregnancy_wifi_forget", [](Canvas &c) {
+    pregnancy_page_render_wifi(c, PregnancyPage::ForgetWifi, PregnancyAction::Back, {});
+  }, hit(PregnancyPage::ForgetWifi, true), names);
   add("pregnancy_settings", [](Canvas &c) {
     pregnancy_page_render_settings(c, PregnancyAction::EditClock, false);
   }, hit(PregnancyPage::Settings, true), names);
@@ -204,6 +216,9 @@ std::vector<TextItem> g_texts;
 
 std::set<std::string> g_missing;
 void observe_missing(const char *english) {
+  // Generated network identifiers, UTC offsets and the mock one-time password.
+  const std::string value(english);
+  if (value == "BABYWEEK-ABCD" || value == "ZX78ABCDE234" || value.find("00:01   UTC") == 0) return;
   // Already-Chinese text that only embeds an identifier (a dataset id such as "00b454dc") is data, not a gap.
   for (const char *c = english; *c != '\0'; ++c)
     if (static_cast<unsigned char>(*c) >= 0xE3) return;

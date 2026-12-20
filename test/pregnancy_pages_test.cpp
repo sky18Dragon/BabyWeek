@@ -116,7 +116,8 @@ void test_target_contract() {
       PregnancyPage::ClockSetup, PregnancyPage::SourceSetup,
       PregnancyPage::DateSetup,  PregnancyPage::Dashboard,
       PregnancyPage::Baby,       PregnancyPage::Mom,
-      PregnancyPage::Settings, PregnancyPage::ConfirmProfile, PregnancyPage::StorageError};
+      PregnancyPage::Settings, PregnancyPage::ConfirmProfile, PregnancyPage::StorageError,
+      PregnancyPage::Wifi, PregnancyPage::WifiPortal, PregnancyPage::ForgetWifi};
   const int sizes[2][2] = {{800, 480}, {480, 800}};
   for (const auto &size : sizes) {
     for (PregnancyPage page : pages) {
