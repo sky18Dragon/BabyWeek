@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
 
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
-set(PROJECT_VER "3.1.1")
+set(PROJECT_VER "3.1.2")
 project(pregnancy_journal)

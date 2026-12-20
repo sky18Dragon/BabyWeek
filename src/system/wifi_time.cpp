@@ -22,6 +22,8 @@
 namespace wifi_time {
 namespace {
 using time_sync::Network;
+static_assert(HTTPD_MAX_REQ_HDR_LEN >= 4096,
+              "Update CONFIG_HTTPD_MAX_REQ_HDR_LEN in cached sdkconfig to match sdkconfig.defaults");
 constexpr char kNamespace[] = "bw_time";
 constexpr int64_t kSecond = 1000000;
 constexpr char kForm[] =
@@ -190,6 +192,8 @@ bool init() {
   if (!station) station = esp_netif_create_default_wifi_sta();
   if (!station || !ap) return false;
   esp_log_level_set("wifi", ESP_LOG_NONE);
+  // The captive portal can receive unrelated traffic. Do not log request URIs.
+  esp_log_level_set("httpd_uri", ESP_LOG_ERROR);
   wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
   cfg.nvs_enable = 0;
   if (esp_wifi_init(&cfg) != ESP_OK) return false;
@@ -253,6 +257,7 @@ esp_err_t submit(httpd_req_t *req) {
     return httpd_resp_sendstr(req, "<meta name=viewport content='width=device-width'><p>Check SSID (1-32 bytes) and password (8-63 bytes).</p><a href='/'>Retry</a>");
   if (xQueueSend(submissions, &value, 0) != pdTRUE)
     return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Already submitted");
+  ESP_LOGI("BabyWeek", "portal=submitted");
   return httpd_resp_sendstr(req, "<meta name=viewport content='width=device-width'><h2>BabyWeek</h2><p>已接收，请在设备上查看连接结果。</p><p>Check the device for the result.</p>");
 }
 
@@ -260,7 +265,7 @@ bool start_server() {
   submissions = xQueueCreate(1, sizeof(Network));
   if (!submissions) return false;
   httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
-  cfg.stack_size = 6144;
+  cfg.stack_size = 8192;
   cfg.uri_match_fn = httpd_uri_match_wildcard;
   cfg.max_open_sockets = 5;
   cfg.lru_purge_enable = true;

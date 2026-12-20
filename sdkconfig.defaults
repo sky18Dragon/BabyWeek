@@ -21,3 +21,7 @@ CONFIG_LOG_COLORS=y
 CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH=y
 CONFIG_ESP_COREDUMP_DATA_FORMAT_ELF=y
 CONFIG_ESP_COREDUMP_CHECKSUM_CRC32=y
+
+# Mobile Chrome and captive webviews can exceed the default 512-byte
+# request header limit when posting a form. Body size is bounded separately.
+CONFIG_HTTPD_MAX_REQ_HDR_LEN=4096
