@@ -886,7 +886,7 @@ void pregnancy_page_render_wifi(Canvas &canvas, PregnancyPage page,
     line(y + 30, view.hotspot, ui_tokens::kSectionHeading);
     line(y + step, "2. HOTSPOT PASSWORD", ui_tokens::kBody);
     line(y + step + 30, view.access_key, ui_tokens::kSectionHeading);
-    line(y + 2*step, "3. OPEN IN BROWSER", ui_tokens::kBody);
+    line(y + 2*step, "3. IF NO POPUP, OPEN", ui_tokens::kBody);
     line(y + 2*step + 30, "http://192.168.4.1", ui_tokens::kSectionHeading);
     prototype_ui::draw_button(canvas, targets[0].rect, "CANCEL", true);
     return;

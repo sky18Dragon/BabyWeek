@@ -18,6 +18,8 @@ compile_and_run() {
     passed_count=$((passed_count + 1))
 }
 
+compile_and_run wifi_portal_test -Isrc/system test/wifi_portal_test.cpp src/system/wifi_portal.cpp
+
 compile_and_run time_sync_policy_test -Isrc/system -Isrc/app \
     test/time_sync_policy_test.cpp src/system/time_sync_policy.cpp \
     src/app/sticky_sleep_schedule.cpp src/system/scheduler.cpp

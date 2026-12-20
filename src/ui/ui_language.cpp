@@ -23,7 +23,7 @@ constexpr Translation kTranslations[] = {
     {"HOTSPOT CLOSES IN 5 MIN", "临时热点将在 5 分钟后关闭"},
     {"1. JOIN ON YOUR PHONE", "1. 手机连接以下热点"},
     {"2. HOTSPOT PASSWORD", "2. 输入热点密码"},
-    {"3. OPEN IN BROWSER", "3. 在手机浏览器打开"},
+    {"3. IF NO POPUP, OPEN", "3. 未弹出配网页时，在浏览器打开"},
     {"FORGET WI-FI?", "删除 Wi-Fi 设置？"},
     {"DAILY TIME SYNC WILL STOP", "将停止每日自动校时"},
     {"DEVICE CLOCK WILL KEEP RUNNING", "设备时钟将继续走时"},

@@ -1,4 +1,6 @@
 #include "wifi_time.h"
+#include "wifi_portal.h"
+#include "lwip/sockets.h"
 #include "time_sync_policy.h"
 #include "esp_event.h"
 #include "bootloader_random.h"
@@ -48,6 +50,91 @@ int64_t close_at = 0;
 int64_t next_poll = 0;
 bool second_server = false;
 
+// Like ESP-IDF's captive_portal example, answer DNS on the temporary
+// SoftAP and redirect HTTP connectivity probes. No listeners remain on STA.
+int dns_socket = -1;
+uint32_t portal_ip = 0;
+wifi_portal::Networks networks;
+
+bool start_dns() {
+  esp_netif_ip_info_t info{};
+  if (esp_netif_get_ip_info(ap, &info) != ESP_OK || !info.ip.addr) return false;
+  portal_ip = info.ip.addr;
+  sockaddr_in local{};
+  local.sin_family = AF_INET;
+  local.sin_port = htons(53);
+  local.sin_addr.s_addr = portal_ip;
+  dns_socket = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+  return dns_socket >= 0 &&
+         bind(dns_socket, reinterpret_cast<sockaddr *>(&local), sizeof local) == 0;
+}
+
+void poll_dns() {
+  // Bounded work per app tick, even if the phone sends many probes together.
+  for (int i = 0; i < 6; ++i) {
+    sockaddr_in peer{};
+    socklen_t size = sizeof peer;
+    uint8_t buf[512];
+    auto *addr = reinterpret_cast<sockaddr *>(&peer);
+    const auto n = recvfrom(dns_socket, buf, sizeof buf, MSG_DONTWAIT, addr, &size);
+    if (n <= 0) break;
+    const auto len = wifi_portal::dns_reply(buf, n, sizeof buf, portal_ip);
+    if (len) sendto(dns_socket, buf, len, 0, addr, size);
+  }
+}
+
+esp_err_t redirect(httpd_req_t *req) {
+  httpd_resp_set_status(req, "302 Found");
+  httpd_resp_set_hdr(req, "Location", "http://192.168.4.1/");
+  httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+  return httpd_resp_sendstr(req, "<a href='http://192.168.4.1/'>BabyWeek Wi-Fi</a>");
+}
+
+// Only the HTTP server task accesses the scan cache while it is running.
+// Queue the initial scan while the e-paper shows the temporary credentials.
+void scan(void *) {
+  networks = {};
+  if (esp_wifi_scan_start(nullptr, true) != ESP_OK) return;
+  uint16_t count = 0;
+  if (esp_wifi_scan_get_ap_num(&count) == ESP_OK) {
+    for (uint16_t i = 0; i < count && networks.count < networks.limit; ++i) {
+      wifi_ap_record_t record{};
+      if (esp_wifi_scan_get_ap_record(&record) != ESP_OK) break;
+      switch (record.authmode) {
+      case WIFI_AUTH_WPA2_PSK:
+      case WIFI_AUTH_WPA_WPA2_PSK:
+      case WIFI_AUTH_WPA3_PSK:
+      case WIFI_AUTH_WPA2_WPA3_PSK:
+        networks.add(reinterpret_cast<const char *>(record.ssid));
+        break;
+      default: break;
+      }
+    }
+  }
+  esp_wifi_clear_ap_list();
+  ESP_LOGI("BabyWeek", "portal=scan choices=%u", unsigned(networks.count));
+}
+
+esp_err_t choices(httpd_req_t *req, bool manual) {
+  auto send = [&](const char *s) { return httpd_resp_sendstr_chunk(req, s); };
+  if (manual || !networks.count) {
+    if (!manual && send("<small>未发现可用网络，请重新扫描或手动输入。</small>") != ESP_OK)
+      return ESP_FAIL;
+    return send("<input id=s name=ssid required maxlength=32 placeholder='输入网络名称' autocapitalize=none spellcheck=false>"
+                "<nav><a href='/scan'>重新扫描</a><a href='/'>返回列表</a></nav>");
+  }
+  if (send("<select id=s name=ssid required><option value='' selected disabled>请选择 Wi-Fi</option>") != ESP_OK)
+    return ESP_FAIL;
+  for (size_t i = 0; i < networks.count; ++i) {
+    wifi_portal::Networks::Escaped name;
+    networks.escape(i, name);
+    char option[440];
+    std::snprintf(option, sizeof option, "<option value=\"%s\">%s</option>", name, name);
+    if (send(option) != ESP_OK) return ESP_FAIL;
+  }
+  return send("</select><nav><a href='/scan'>重新扫描</a><a href='/manual'>手动输入网络名</a></nav>");
+}
+
 bool put(const char *key, const void *data, size_t length) {
   nvs_handle_t handle;
   if (nvs_open(kNamespace, NVS_READWRITE, &handle) != ESP_OK) return false;
@@ -71,6 +158,8 @@ bool mark(uint32_t now) {
 
 void stop() {
   if (server) { httpd_stop(server); server = nullptr; }
+  if (dns_socket >= 0) { close(dns_socket); dns_socket = -1; }
+  networks = {};
   if (submissions) { vQueueDelete(submissions); submissions = nullptr; }
   if (sntp) { esp_netif_sntp_deinit(); sntp = false; }
   if (running) { esp_wifi_stop(); running = false; }
@@ -124,10 +213,22 @@ bool start(wifi_mode_t mode, wifi_interface_t iface, wifi_config_t &cfg) {
 }
 
 esp_err_t form(httpd_req_t *req) {
+  char host[40]{};
+  if (httpd_req_get_hdr_value_str(req, "Host", host, sizeof host) != ESP_OK ||
+      (std::strcmp(host, "192.168.4.1") && std::strcmp(host, "192.168.4.1:80")))
+    return redirect(req);
+  const bool manual = !std::strcmp(req->uri, "/manual");
+  if (!std::strcmp(req->uri, "/scan")) scan(nullptr);
+  constexpr char marker[] = "<!--NETWORKS-->";
+  const char *slot = std::strstr(kForm, marker);
+  if (!slot) return ESP_FAIL;
+  ESP_LOGI("BabyWeek", "portal=form manual=%u", unsigned(manual));
   httpd_resp_set_type(req, "text/html; charset=utf-8");
   httpd_resp_set_hdr(req, "Cache-Control", "no-store");
   httpd_resp_set_hdr(req, "X-Frame-Options", "DENY");
-  if (httpd_resp_sendstr_chunk(req, kForm) != ESP_OK ||
+  if (httpd_resp_send_chunk(req, kForm, slot - kForm) != ESP_OK ||
+      choices(req, manual) != ESP_OK ||
+      httpd_resp_sendstr_chunk(req, slot + sizeof marker - 1) != ESP_OK ||
       httpd_resp_sendstr_chunk(req, token) != ESP_OK ||
       httpd_resp_sendstr_chunk(req, "\"></form></main></html>") != ESP_OK) return ESP_FAIL;
   return httpd_resp_send_chunk(req, nullptr, 0);
@@ -160,7 +261,8 @@ bool start_server() {
   if (!submissions) return false;
   httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
   cfg.stack_size = 6144;
-  cfg.max_open_sockets = 3;
+  cfg.uri_match_fn = httpd_uri_match_wildcard;
+  cfg.max_open_sockets = 5;
   cfg.lru_purge_enable = true;
   cfg.recv_wait_timeout = 2;
   cfg.send_wait_timeout = 2;
@@ -170,10 +272,18 @@ bool start_server() {
   route.method = HTTP_GET;
   route.handler = form;
   if (httpd_register_uri_handler(server, &route) != ESP_OK) return false;
+  route.uri = "/manual";
+  if (httpd_register_uri_handler(server, &route) != ESP_OK) return false;
+  route.uri = "/scan";
+  if (httpd_register_uri_handler(server, &route) != ESP_OK) return false;
+  route.uri = "/*";
+  route.handler = redirect;
+  if (httpd_register_uri_handler(server, &route) != ESP_OK) return false;
   route.uri = "/join";
   route.method = HTTP_POST;
   route.handler = submit;
-  return httpd_register_uri_handler(server, &route) == ESP_OK;
+  return httpd_register_uri_handler(server, &route) == ESP_OK &&
+         httpd_queue_work(server, scan, nullptr) == ESP_OK;
 }
 
 void connect(const Network &network, bool replace) {
@@ -244,9 +354,9 @@ void provision() {
   for (size_t i = 0; i < 12; ++i) ui.access_key[i] = alphabet[esp_random() % (sizeof alphabet - 1)];
   std::strcpy(reinterpret_cast<char *>(config.ap.password), ui.access_key);
   bootloader_random_disable();
-  if (!init() || !start(WIFI_MODE_AP, WIFI_IF_AP, config)) { finish(SyncStatus::StartError); return; }
+  if (!init() || !start(WIFI_MODE_APSTA, WIFI_IF_AP, config)) { finish(SyncStatus::StartError); return; }
   for (int i = 0; i < 4; ++i) std::snprintf(token + 8 * i, 9, "%08x", unsigned(esp_random()));
-  if (!start_server()) { finish(SyncStatus::StartError); return; }
+  if (!start_dns() || !start_server()) { finish(SyncStatus::StartError); return; }
   ui.status = SyncStatus::Portal;
   deadline = esp_timer_get_time() + 300 * kSecond;
 }
@@ -286,6 +396,7 @@ void automatic(uint32_t local_now, bool invalid_clock) {
 
 Change poll(uint32_t local_now, uint32_t &sample) {
   const int64_t now = esp_timer_get_time();
+  if (dns_socket >= 0) poll_dns();
   if (!busy() || now < next_poll) return Change::None;
   next_poll = now + 200000;
   if (ui.status == SyncStatus::Portal) {
