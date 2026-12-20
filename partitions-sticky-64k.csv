@@ -1,0 +1,8 @@
+# For the verified Sticky layout with 64 KiB legacy NVS and a 4 MiB app at 0x20000.
+# Replace the factory app in place. Use the free 24 KiB before it for BabyWeek.
+# Name,     Type, SubType, Offset,   Size,     Flags
+legacy_nvs, data, nvs,     0x9000,   0x10000,
+phy_init,   data, phy,     0x19000,  0x1000,
+nvs,        data, nvs,     0x1a000,  0x6000,
+factory,    app,  factory, 0x20000,  0x800000,
+coredump,   data, coredump,0x820000, 0x20000,

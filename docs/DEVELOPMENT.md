@@ -31,3 +31,20 @@ Keep upstream history, use topic branches, make focused commits and review befor
 Before writing, identify the actual board, serial port, Flash size and panel controller. Retained display code targets SSD1677; SSD2677 is unverified. No automatic NVS erase or SD migration. Record the exact firmware hash and perform [the physical checklist](pregnancy/hardware-regression-checklist.md). Record current, wake, rotation, touch and ghosting separately from host results.
 
 Older S1/V1 power-loss procedures refer to removed SD firmware and must not be run against this candidate.
+
+## Sticky with 64 KiB legacy NVS
+
+This tested unit originally ran Paper Tactics with a 64 KiB NVS at 0x9000, PHY at 0x19000 and a factory app at 0x20000. The default project upload starts at 0x10000 and would cut through the old NVS. **Do not use the default PlatformIO upload layout on this unit.**
+
+The [device table](../partitions-sticky-64k.csv) keeps the old NVS under the label `legacy_nvs` and dedicates the unused 24 KiB at 0x1a000 to BabyWeek. The standard release app is written in place at 0x20000. ESP-IDF loads it from the factory partition. The original app is overwritten. This alternate table is specific to the verified layout and does not change the default build.
+
+For a subsequent authorized deployment, first verify port, board, partition table and image identity again. Use the ESP-IDF 5.4.1 partition generator and the PlatformIO esptool installation. Set `IDF_PATH` to the PlatformIO framework package and `STICKY_PORT` to the verified serial device.
+
+```sh
+mkdir -p build/device-test
+python3 "$IDF_PATH/components/partition_table/gen_esp32part.py" --flash-size 32MB partitions-sticky-64k.csv build/device-test/partitions.bin
+python3 "$IDF_PATH/components/partition_table/gen_esp32part.py" build/device-test/partitions.bin
+esptool.py --chip esp32s3 --port "$STICKY_PORT" --baud 921600 --before default_reset --after hard_reset write_flash -z --flash_mode dio --flash_freq 80m --flash_size 32MB 0x0 .pio/build/sticky-release/bootloader.bin 0x8000 build/device-test/partitions.bin 0x20000 .pio/build/sticky-release/firmware.bin
+```
+
+Check all three verification messages and watch the UART at 115200 for the correct partition, version, ready state and completed display refresh. Opening the USB serial device may reset this board even with DTR and RTS deasserted. Finish edits before reconnecting the monitor.
