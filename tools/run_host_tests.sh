@@ -18,6 +18,10 @@ compile_and_run() {
     passed_count=$((passed_count + 1))
 }
 
+compile_and_run time_sync_policy_test -Isrc/system -Isrc/app \
+    test/time_sync_policy_test.cpp src/system/time_sync_policy.cpp \
+    src/app/sticky_sleep_schedule.cpp src/system/scheduler.cpp
+
 compile_and_run babyweek_config_test -Itest/support -Isrc/storage -Isrc/apps/pregnancy -Isrc/ui \
     test/babyweek_config_test.cpp src/storage/babyweek_config.cpp \
     src/storage/babyweek_config_record.cpp src/apps/pregnancy/pregnancy_state.cpp
