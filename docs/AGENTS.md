@@ -1,6 +1,6 @@
 # BabyWeek agent guide
 
-Current product: offline Baby Week display on reTerminal Sticky. Version 3.0.0 is a software candidate; physical acceptance is pending. Read the approved [plan](BABYWEEK-REFACTOR-PLAN.md), [validation](BABYWEEK-VALIDATION.md), [architecture](ARCHITECTURE.md), [UI contract](CLAUDE.md) and [development workflow](DEVELOPMENT.md).
+Current product: offline-capable Baby Week display on reTerminal Sticky. Version 3.1.2 adds user-approved [Wi-Fi time sync](WIFI-TIME-SYNC.md). Keep the network optional and independent of the pregnancy profile. Read the approved [plan](BABYWEEK-REFACTOR-PLAN.md), [validation](BABYWEEK-VALIDATION.md), [architecture](ARCHITECTURE.md), [UI contract](CLAUDE.md) and [development workflow](DEVELOPMENT.md).
 
 ## Boundaries
 

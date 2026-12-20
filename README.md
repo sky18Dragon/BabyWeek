@@ -1,16 +1,17 @@
 # BabyWeek
 
-Offline pregnancy-week display for **Seeed Studio reTerminal Sticky**, derived from [Pregnancy Journal](https://github.com/sky18Dragon/Pregnancy-Journal).
+Offline-capable pregnancy-week display for **Seeed Studio reTerminal Sticky**, derived from [Pregnancy Journal](https://github.com/sky18Dragon/Pregnancy-Journal).
 
-**3.0.0 software candidate.** Native builds and host checks are recorded in [validation](docs/BABYWEEK-VALIDATION.md). The release image passed an initial boot test on one Sticky. Device acceptance is still in progress. For this unit use the [verified 64 KiB legacy NVS layout](docs/DEVELOPMENT.md#sticky-with-64-kib-legacy-nvs).
+**3.1.2** adds [optional Wi-Fi clock sync](docs/WIFI-TIME-SYNC.md). See the [3.0 baseline](docs/BABYWEEK-VALIDATION.md) and [verified 64 KiB legacy NVS layout](docs/DEVELOPMENT.md#sticky-with-64-kib-legacy-nvs) before upgrading this unit.
 
 ## Features
 
 - Original Baby Week dashboard, stipple illustrations, 40-week grid, Baby and Mom detail pages.
 - Original portrait (480×800) and landscape (800×480) layouts, Chinese/English, touch and IMU rotation.
 - Three-button setup of device time and due date or last menstrual period; confirmation before saving pregnancy data.
-- Internal versioned NVS configuration, alternating slots and verified save. **No SD card required.** No network or account.
-- Offline RTC-based daily update around 00:01 and existing e-paper sleep behavior. Power consumption and device compatibility still require hardware validation.
+- Internal versioned NVS configuration, alternating slots and verified save. **No SD card required.** No account required.
+- Under Settings → Wi-Fi Time Sync → Set Up Wi-Fi, join the temporary network on your phone and select your home network from the scan list in the sign-in window. Open `http://192.168.4.1` if needed. Set the fixed UTC offset (default +08:00). Sync runs once daily at 00:01 and the RTC keeps running offline.
+- RTC-based daily update around 00:01 and existing e-paper sleep behavior. Power consumption and device compatibility still require hardware validation.
 
 Weight tracking, kick counting, the launcher, app-switch gestures and SD repositories have been removed. Existing SD files are neither imported nor modified. First boot requires a new configuration. Legacy application IDs remain reserved.
 

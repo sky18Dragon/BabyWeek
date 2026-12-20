@@ -16,11 +16,13 @@ git diff --check
 
 The workspace path has no spaces; no mirror is needed. PlatformIO may need host permissions to access its installed cache and toolchain. Builds never imply upload. Outputs are ignored under `.pio/` and `build/`.
 
+For an existing checkout with generated `sdkconfig.sticky-*` files, update only `CONFIG_HTTPD_MAX_REQ_HDR_LEN=4096` to match `sdkconfig.defaults` in each active profile before rebuilding. The compile-time check prevents shipping the old 512-byte header limit. The Wi-Fi form body is still bounded at 512 bytes.
+
 ## Profiles
 
 `sticky-release` is the low-log optimized firmware. `sticky-debug` and `sticky-power-test` retain upstream diagnostic flags. Two font-test profiles remain for display inspection. All SD diagnostic profiles and the SD backup validator have been removed.
 
-The 25 host-check entries cover configuration codec/storage faults, three-key setup, dates/content, page hit geometry, display policies, scheduler, lifecycle and retained hardware-independent logic. Host storage tests use an NVS fake; they do not prove physical power-loss behavior. Render previews use actual C++ page functions and include both languages/orientations and all original detail weeks.
+The 27 host-check entries cover captive DNS responses, network list rendering, Wi-Fi form validation, time offsets and scheduling, configuration codec/storage faults, three-key setup, dates/content, page hit geometry, display policies, scheduler, lifecycle and retained hardware-independent logic. Host storage tests use an NVS fake; they do not prove physical power-loss behavior. Render previews use actual C++ page functions and include both languages/orientations and all original detail weeks.
 
 ## Review and Git
 
@@ -38,7 +40,7 @@ This tested unit originally ran Paper Tactics with a 64 KiB NVS at 0x9000, PHY a
 
 The [device table](../partitions-sticky-64k.csv) keeps the old NVS under the label `legacy_nvs` and dedicates the unused 24 KiB at 0x1a000 to BabyWeek. The standard release app is written in place at 0x20000. ESP-IDF loads it from the factory partition. The original app is overwritten. This alternate table is specific to the verified layout and does not change the default build.
 
-For a subsequent authorized deployment, first verify port, board, partition table and image identity again. Use the ESP-IDF 5.4.1 partition generator and the PlatformIO esptool installation. Set `IDF_PATH` to the PlatformIO framework package and `STICKY_PORT` to the verified serial device.
+For a first authorized installation of this layout, first verify port, board, partition table and image identity again. Use the ESP-IDF 5.4.1 partition generator and the PlatformIO esptool installation. Set `IDF_PATH` to the PlatformIO framework package and `STICKY_PORT` to the verified serial device.
 
 ```sh
 mkdir -p build/device-test
@@ -48,3 +50,15 @@ esptool.py --chip esp32s3 --port "$STICKY_PORT" --baud 921600 --before default_r
 ```
 
 Check all three verification messages and watch the UART at 115200 for the correct partition, version, ready state and completed display refresh. Opening the USB serial device may reset this board even with DTR and RTS deasserted. Finish edits before reconnecting the monitor.
+
+### Application-only upgrade for an already converted unit
+
+Re-identify the port and chip, check the 32 MB flash and confirm the running partition table matches the generated device table byte for byte. Only on a matching device with an existing compatible bootloader and explicit authorization, run the following chain. A mismatch must stop the upgrade.
+
+```sh
+esptool.py --chip esp32s3 --port "$STICKY_PORT" read_flash 0x8000 0xc00 build/device-test/current-table.bin &&
+cmp build/device-test/partitions.bin build/device-test/current-table.bin &&
+esptool.py --chip esp32s3 --port "$STICKY_PORT" --baud 921600 --before default_reset --after hard_reset write_flash -z --flash_mode dio --flash_freq 80m --flash_size 32MB 0x20000 .pio/build/sticky-release/firmware.bin
+```
+
+Expect a single hash verification. Confirm version, profile load and display refresh on UART. See [3.1.2 validation](WIFI-TIME-SYNC.md).

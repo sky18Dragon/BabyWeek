@@ -1,5 +1,18 @@
 # Changelog
 
+## 3.1.2 BabyWeek
+
+- Fix HTTP 431 on phone submissions to `/join`. Accept up to 4096 bytes of HTTP request headers and keep the form body limit at 512 bytes.
+
+## 3.1.1 BabyWeek
+
+- Offer a captive portal on Wi-Fi sign-in and scan available personal networks on the device. Add rescan and manual entry for hidden networks.
+
+## 3.1.0 BabyWeek
+
+- Add [phone provisioning](WIFI-TIME-SYNC.md) via a temporary password-protected ESP-IDF SoftAP.
+- Sync the local RTC at setup, on request and daily at 00:01. Retain offline use and separate Wi-Fi storage from pregnancy settings.
+
 ## 3.0.0 BabyWeek software candidate — 2026-12-04
 
 - Retain original Baby Week dashboard, Baby/Mom pages, illustrations and portrait/landscape layouts.
