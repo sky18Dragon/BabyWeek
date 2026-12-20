@@ -1,6 +1,6 @@
 # BabyWeek 孕周专用版
 
-基于原 Pregnancy Journal 重构，面向 reTerminal Sticky。当前为 3.0.0 软件候选，尚未烧录或完成实机验收；检查结果见 [验证记录](BABYWEEK-VALIDATION.md)。
+基于原 Pregnancy Journal 重构，面向 reTerminal Sticky。当前为 3.0.0 软件候选，已完成烧录和首次启动检查，实机验收进行中。检查结果见 [验证记录](BABYWEEK-VALIDATION.md)。
 
 保留原孕周首页、点刻插画、40 周方格、宝宝页和妈妈页，以及横竖屏、IMU 旋转、触摸与中英文。移除体重、胎动、多应用启动器和 SD 存储业务。无需 SD 卡、网络或账号；旧 SD 文件不读取、不迁移、不删除。
 

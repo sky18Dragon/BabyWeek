@@ -33,8 +33,33 @@ PlatformIO 6.1.19 / espressif32 6.11.0 / ESP-IDF 5.4.1；最终源码的三种�
 
 见 [开发流程](DEVELOPMENT.md)。忽略的本地证据：`build/refactor-host-tests.log`、`build/refactor-native-builds.log`、`build/refactor-markdown-links.log`、`build/refactor-preview.log`、`build/refactor-visual-comparison.txt`、`build/ui-before/`、`build/ui-after/`。预览日期都是合成测试数据，无用户孕期资料。
 
-## 尚未验证
+## Device trial
 
-未识别/连接/烧录设备，未执行断电、无卡冷启动、RTC 失效恢复、旋转、触摸、休眠唤醒、电流、续航或残影实测。SSD1677/SSD2677 与实际 Flash 容量仍须识别。NVS 假实现只能验证应用处理路径，不能代替 ESP-IDF/Flash 的真实断电行为。
+在基线验证后，用户授权直接覆盖原应用并开始实机测试，无需备份。本次使用 `feature/babyweek-only` 的 `424ab7e` 工作区及上表中相同的 3.0.0 release 应用镜像。已连接设备经 USB 串口识别为 ESP32-S3 v0.2，Winbond 32 MB Flash、8 MB PSRAM，外部供电。USB 桥 VID/PID 为 `1A86:55D3`，本机串口标识在私有记录中保留。芯片修订号不代表 PCB 修订号。
 
-本轮没有推送、PR、合并或发布。真机步骤见 [待填检查表](pregnancy/hardware-regression-checklist.md)。
+原串口日志报告工程名 `epd_hello`，运行 Paper Tactics，灰阶刷新完成。用户确认原画面正常。其对应 BSP 使用 SSD1677。BabyWeek 使用相同型号的驱动，实测画面可见。没有直接读出面板芯片 ID，不能据此断言具体料号或 SSD2677 兼容性。
+
+### 分区及烧录
+
+原分区表中 NVS 为 64 KiB，原应用起点为 `0x20000`。项目默认 `0x10000` 写入起点与原 NVS 重叠。本次用 [设备专用分区表](../partitions-sticky-64k.csv) 在原址覆盖应用，将旧 NVS 保留为 `legacy_nvs` 并使用空闲的 `0x1a000` 至 `0x1ffff` 存放 BabyWeek 配置。没有备份原固件或读取用户记录。未整片擦除。后续升级需沿用 [对应地址和分区表](DEVELOPMENT.md#sticky-with-64-kib-legacy-nvs)。
+
+| 写入项 | 地址 | 字节 | SHA-256 |
+| --- | --- | ---: | --- |
+| 引导程序 | `0x0` | 21,312 | `40884e4bf986ce29ff34c1f62b572bda8fb9671f1bb5a388344cd18e45eaf131` |
+| 专用分区表 | `0x8000` | 3,072 | `bd0eeeb5689ab8896e186fe533fbb20f6dcf422a1c15d79e8e64f24beaab24f0` |
+| Release 应用 | `0x20000` | 5,015,824 | `923915d3dda6d5dbbc341d2e3c06142b23e504585b00567312149ef5ef0c1e24` |
+
+esptool 4.9.0 三段写入均返回 `Hash of data verified`。引导日志确认加载地址 `0x20000`、版本 3.0.0、ESP-IDF 5.4.1 和 PSRAM 自检通过。烧录工具报告的擦写范围为 0x0–0x5fff、0x8000–0x8fff 和 0x20000–0x4e8fff。
+
+### 现场观察
+
+- 首次设置前的两次启动都进入 ready，首次约 4.37 秒，第二次约 5.16 秒。两次白屏清刷均为 1,931 ms，首次界面全刷均为 1,957 ms。
+- RTC、BQ27220、按键和 IMU 初始化完成。校时前 RTC 两次报告低电压标志，固件拒绝使用无效时间，配置加载为 Missing。用户看到时间设置页。此标志表示 RTC 时间不可信，不能据此判断当前电池电量。
+- 第一次 GT911 初始化成功。再次打开串口时观察到复位，触摸初始化首读失败，自动重试后返回 480×800 并进入轮询。保存后复位首次识别成功。深睡唤醒时再次发生首次几何信息读取失败，自动重试后恢复。四次启动过程中共两次需要重试。
+- 用户确认设置页、按键改变字段与横竖屏切换正常。串口记录两次局刷各 946 ms，横屏切换全刷 1,979 ms，随后竖屏事件已触发全刷。监听窗口在该次全刷完成前结束，竖屏显示结果由用户确认。
+- 用户已在设备完成时间和孕期资料设置、保存，并确认侧键可切换孕周主页、宝宝页和妈妈页。随后经串口复位，4.30 秒进入 ready，配置加载为 Loaded（state=1），没有再次报告 RTC 低电压，首帧全刷 1,916 ms。
+- 用户确认复位后直接恢复原孕周主页。双侧键按住 2 秒触发休眠，休眠画面全刷 1,915 ms。串口记录进入深睡并启用 GPIO4 与定时唤醒，随后报告 `reset=deep_sleep wake=ext1`。用户确认顶键唤醒正常。唤醒后配置再次为 Loaded，首次全刷 1,937 ms，未发现崩溃或看门狗复位。此轮为 USB 供电下的按键唤醒，尚未等到定时唤醒。
+- 用户确认全程没有插 SD 卡，深睡唤醒后可触摸打开设置并返回孕周主页。串口也记录了触摸入队、按下反馈局刷（896 ms）和页面全刷（1,937 ms）。
+- 本地已过滤日志位于 `build/device-test/`，包括 `flash.log`、`first-boot.log`、`controls.log` 和 `saved-restart.log`。没有将串口、MAC 或私人日期提交到 Git。
+
+仍需按 [实机检查表](pregnancy/hardware-regression-checklist.md) 分别验证电池空闲休眠、跨日定时唤醒、电流与写入中断电恢复。未推送、合并或发布。

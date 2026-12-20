@@ -7,5 +7,6 @@
 - [x] Retain original pregnancy display and horizontal/vertical layouts.
 - [x] Unified daily schedule and lifecycle integration.
 - [x] Host tests, actual-renderer previews and native profile builds (see [evidence](BABYWEEK-VALIDATION.md)).
-- [ ] Physical device identification, authorized flash and acceptance.
+- [x] Identify the connected Sticky, flash the release image and verify startup.
+- [ ] Complete the remaining physical acceptance checks.
 - [ ] Review and separately authorized push/merge/release.

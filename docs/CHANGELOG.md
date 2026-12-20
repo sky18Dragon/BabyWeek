@@ -7,7 +7,7 @@
 - Add button-only setup, explicit profile confirmation, cancellation, settings and storage recovery.
 - Remove weight, kicks, launcher, cross-app shortcuts and SD diagnostics.
 - Unify daily RTC scheduling at 00:01; preserve hardware buses, drivers and partitions.
-- Validation and limitations: [BabyWeek validation](BABYWEEK-VALIDATION.md). No flash or physical acceptance performed.
+- Validation and limitations: [BabyWeek validation](BABYWEEK-VALIDATION.md). Subsequent device trial completed flashing and initial startup. Physical acceptance remains open.
 
 The entries below describe upstream history; they are not evidence for this candidate.
 

@@ -2,7 +2,7 @@
 
 Offline pregnancy-week display for **Seeed Studio reTerminal Sticky**, derived from [Pregnancy Journal](https://github.com/sky18Dragon/Pregnancy-Journal).
 
-**3.0.0 software candidate.** Native builds and host checks are recorded in [validation](docs/BABYWEEK-VALIDATION.md). This revision has not been flashed or tested on hardware.
+**3.0.0 software candidate.** Native builds and host checks are recorded in [validation](docs/BABYWEEK-VALIDATION.md). The release image passed an initial boot test on one Sticky. Device acceptance is still in progress. For this unit use the [verified 64 KiB legacy NVS layout](docs/DEVELOPMENT.md#sticky-with-64-kib-legacy-nvs).
 
 ## Features
 
