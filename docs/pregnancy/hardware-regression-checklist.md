@@ -14,6 +14,8 @@ Record device revision, SSD1677/SSD2677 panel controller, Flash capacity, serial
 | Save/reboot persistence and cancel without changing values | User confirmed restored dashboard. Config loaded after reset and again on wake. Cancellation still open. | Partial |
 | Power interruption at write/commit/readback, recovery/error presentation | — | Pending |
 | Invalid RTC, battery removal, manual forward/backward time correction | Low-voltage flag rejected on both starts. User set the clock. No invalid flag on subsequent restart. Battery removal and date boundary checks remain open. | Partial |
+| Phone setup and RTC sync on 3.1.2 | [Device log summary](../WIFI-TIME-SYNC.md#验证记录) confirms scan, form submission, RTC write and successful readback. The user saw the success message. | Pass on retest |
+| Repeat Wi-Fi failure and long offline operation | One connection failure reported. The cause was not reproduced or identified. | Pending |
 | Midnight rollover / 00:01 scheduled wake with one daily event | — | Pending |
 | Portrait/landscape, rotation during unsaved editing, both languages | User confirmed rotation in the time editor. Both IMU transitions logged. Language switch untested. | Partial |
 | All three pages and original touch targets | User confirmed all three pages via side keys. Touch opened settings and returned home after wake. Detail hit regions still open. | Partial |

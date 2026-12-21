@@ -1,8 +1,8 @@
 # BabyWeek 当前规格
 
-3.1.2 在孕周专用版基础上增加可选的 [Wi-Fi 自动校时](WIFI-TIME-SYNC.md)。
+3.1.2 包含可选的 [Wi-Fi 自动校时](WIFI-TIME-SYNC.md)。
 
-批准的需求、范围和验收条件以 [BABYWEEK-REFACTOR-PLAN.md](BABYWEEK-REFACTOR-PLAN.md) 为准，实际验证以 [BABYWEEK-VALIDATION.md](BABYWEEK-VALIDATION.md) 为准。
+批准的需求、范围和验收条件以 [BABYWEEK-REFACTOR-PLAN.md](BABYWEEK-REFACTOR-PLAN.md) 为准，基础功能见[实机记录](BABYWEEK-VALIDATION.md#device-trial)，3.1.2 手机配网和 RTC 写回见[联网复测](WIFI-TIME-SYNC.md#验证记录)。
 
 - 原孕周首页、宝宝页、妈妈页，横竖屏、中英文和原插画保持。
 - 离线初始化与配置支持三颗物理按键；触摸继续可用。

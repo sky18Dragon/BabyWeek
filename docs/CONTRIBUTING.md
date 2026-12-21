@@ -1,75 +1,29 @@
-# Contributing to reTerminal Sticky Bunny
+# Contributing to BabyWeek
 
-Thank you for helping Sticky Bunny grow. Contributions are welcome across firmware behavior, ePaper UI, pixel assets, documentation and hardware validation.
+[Project overview](../README.md) · [English guide](README_EN.md) · [Development](DEVELOPMENT.md) · [Architecture](ARCHITECTURE.md)
 
-## Before you start
+## Report a problem
 
-1. Open an issue describing the user-facing outcome.
-2. For hardware behavior, identify the matching implementation in `Sticky_dashboard_demo` or the relevant component datasheet.
-3. Keep each pull request focused on one feature or repair.
+Open an issue in the repository that supplied your BabyWeek build. Include the firmware version or commit, build profile, board revision if known, power source, steps, expected result and what happened instead. For a display issue, mention orientation and refresh timing. For Wi-Fi, distinguish hotspot discovery, form submission, router connection and time sync.
 
-## Development setup
+Remove pregnancy dates, SSIDs, passwords, temporary hotspot keys, device identifiers and private URLs from screenshots and logs. Use synthetic dates for tests and examples.
 
-```bash
-git clone https://github.com/limengdu/reTerminal_Sticky_Bunny.git
-cd reTerminal_Sticky_Bunny
-pio run -e sticky-debug
-```
+## Make a change
 
-The release configuration is the repository default:
+1. Start from the BabyWeek branch you intend to target. Confirm the checkout contains the [BabyWeek specification](PROJECT-SPEC.md). Keep upstream history and create a focused topic branch.
+2. Follow the [development guide](DEVELOPMENT.md) for the pinned PlatformIO and ESP-IDF environment. Preserve offline operation and the three-button setup path.
+3. Keep display code in the page renderers and application state in the pregnancy task. Put hardware-independent rules in testable C++ modules. See the [UI contract](CLAUDE.md) for layout and refresh requirements.
+4. Update public instructions when behavior changes. Keep the [Chinese](README_CN.md), [English](README_EN.md) and [Japanese](README_JA.md) pages consistent. Link to longer procedures using repository-relative paths.
 
-```bash
-pio run -e sticky-release
-```
+## Check and submit
 
-## Code style
+Run the checks relevant to your change from the repository root.
 
-- Follow the existing module boundaries and naming style.
-- Keep identifiers, UI strings and logs in English.
-- Document public interfaces and complex logic with concise English and Chinese comments.
-- Store hardware-independent rules in pure C++ modules so they can run on a computer.
-- Reuse the shared `Canvas`, one-bit asset pipeline and app lifecycle interfaces.
-- Add a configurable log switch for diagnostics that would be noisy in release firmware.
+| Change | Checks |
+| --- | --- |
+| Documentation | `python3 tools/check_markdown_links.py`, `git diff --check` and a visual review of images and headings |
+| Firmware | `bash tools/run_host_tests.sh` and `pio run -e sticky-release -e sticky-debug -e sticky-power-test` |
+| Display | Also render both orientations and languages using the [preview instructions](DEVELOPMENT.md). Include before and after images in the pull request |
+| Hardware | Record exact steps and observed behavior in the [hardware checklist](pregnancy/hardware-regression-checklist.md). Identify untested cases |
 
-## Tests
-
-Run every host regression test:
-
-```bash
-./tools/run_host_tests.sh
-```
-
-Then build all supported profiles:
-
-```bash
-pio run -e sticky-debug
-pio run -e sticky-power-test
-pio run -e sticky-release
-```
-
-Hardware-dependent changes should include the device, firmware profile, exact interaction steps, expected screen or serial result, and whether the device was powered from USB or battery.
-
-## Assets
-
-Editable source artwork belongs in `assets/`. Generated one-bit C++ assets belong in `src/ui/assets/`. Run the matching `tools/generate_*.py` script and commit both the source and generated result when a visual asset changes.
-
-Install the deterministic image-conversion dependency with:
-
-```bash
-python3 -m pip install -r requirements-dev.txt
-```
-
-## Documentation
-
-Update `README.md`, `README_CN.md`, and `README_JA.md` whenever a user-visible workflow, build command, configuration, screenshot, or architecture boundary changes. Use current code-rendered images for feature documentation and keep concept art in the README design-history gallery.
-
-## Pull requests
-
-A ready pull request contains:
-
-- a concise explanation of the behavior;
-- linked issue or motivation;
-- host-test and PlatformIO build results;
-- device validation steps for hardware-dependent work;
-- before-and-after images for visible ePaper changes;
-- documentation updates when the public behavior changes.
+For asset changes, retain editable sources, provenance and the corresponding firmware assets. Keep local builds, generated preview directories and serial captures out of Git. Open a focused pull request with the motivation, checks performed and outstanding limitations. Hardware tests require an identified device, a verified partition layout and the owner's permission.

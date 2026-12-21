@@ -3,6 +3,7 @@
 ## 3.1.2 BabyWeek
 
 - Fix HTTP 431 on phone submissions to `/join`. Accept up to 4096 bytes of HTTP request headers and keep the form body limit at 512 bytes.
+- Confirmed a complete phone submission and RTC write/readback on one Sticky. See the [3.1.2 device retest](WIFI-TIME-SYNC.md#验证记录).
 
 ## 3.1.1 BabyWeek
 
